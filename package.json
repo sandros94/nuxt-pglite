@@ -1,6 +1,6 @@
 {
   "name": "nuxt-pglite",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "A Nuxt module aimed to simplify the use of PGlite.",
   "keywords": [
     "database",
