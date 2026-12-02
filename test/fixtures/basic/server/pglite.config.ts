@@ -1,6 +1,5 @@
 import { citext } from '@electric-sql/pglite/contrib/citext'
 
-// Explicit import, so the file also loads outside the server bundle.
 import { definePGliteConfig } from '../../../../src/runtime/core'
 
 export default definePGliteConfig({

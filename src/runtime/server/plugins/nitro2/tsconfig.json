@@ -1,0 +1,13 @@
+{
+  // Typed against a Nitro 2 project: the root one is prepared for Nitro 3,
+  // where `nitropack/runtime` resolves to an untyped compatibility layer.
+  "extends": "../../../../../test/fixtures/basic/.nuxt/tsconfig.server.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "../../../../../test/fixtures/basic/.nuxt/types/nitro-nuxt.d.ts",
+    "../../../../schema.d.ts",
+    "./**/*.ts"
+  ]
+}

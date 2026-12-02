@@ -9,10 +9,11 @@ catalog:
   "@types/pg": npm:@types/pg@^8.23.1
   drizzle-kit: npm:drizzle-kit@1.0.0-rc.5
   drizzle-orm: npm:drizzle-orm@1.0.0-rc.5
-  nitro: npm:nitro@^3.0.261029-rc
-  nuxt: npm:nuxt@^4.6.0
+  nitro: npm:nitro@^3.0.261103-rc
+  nitropack: npm:nitropack@2.14.0
+  nuxt: npm:nuxt@^4.7.1
   pg: npm:pg@^8.23.1
-  vue: npm:vue@^3.5.43
+  vue: npm:vue@^3.5.46
 
 overrides:
   # docs: 2.2.0's `strong` handler recurses forever under remark-mdc 3.11

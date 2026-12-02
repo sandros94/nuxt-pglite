@@ -7,5 +7,7 @@
   },
   // Overriding `include` drops the generated entries, so the server type entry
   // (runtime config, route rules, … augmentations) is re-added explicitly.
-  "include": ["../../../.nuxt/types/nitro-nuxt.d.ts", "../../schema.d.ts", "./**/*.ts"]
+  "include": ["../../../.nuxt/types/nitro-nuxt.d.ts", "../../schema.d.ts", "./**/*.ts"],
+  // Typed against a Nitro 2 project, by its own tsconfig.
+  "exclude": ["./plugins/nitro2"]
 }

@@ -1,12 +1,4 @@
-import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
-import { defineVitestProject } from '@nuxt/test-utils/config'
-
-/**
- * The fixture is a throwaway Nuxt app that registers the module straight from
- * `src/` — no build step, so `nuxt` and `e2e` tests run against the sources.
- */
-const rootDir = fileURLToPath(new URL('./test/fixtures/basic', import.meta.url))
 
 export default defineConfig({
   test: {
@@ -21,20 +13,19 @@ export default defineConfig({
           testTimeout: 20_000,
         },
       },
-      await defineVitestProject({
-        test: {
-          name: 'nuxt',
-          include: ['test/nuxt/**/*.{test,spec}.ts'],
-          environment: 'nuxt',
-          environmentOptions: {
-            nuxt: { rootDir },
-          },
-        },
-      }),
+      // The fixtures are throwaway Nuxt apps that register the module straight
+      // from `src/`: no build step, the tests run against the sources.
       {
         test: {
           name: 'e2e',
           include: ['test/e2e/**/*.{test,spec}.ts'],
+          environment: 'node',
+        },
+      },
+      {
+        test: {
+          name: 'e2e-nitro3',
+          include: ['test/e2e-nitro3/**/*.{test,spec}.ts'],
           environment: 'node',
         },
       },

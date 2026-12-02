@@ -1,0 +1,12 @@
+{
+  "name": "nitro3",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "catalog:",
+    "@electric-sql/pglite-pgvector": "catalog:",
+    "nitro": "catalog:",
+    "nuxt": "catalog:",
+    "vue": "catalog:"
+  }
+}

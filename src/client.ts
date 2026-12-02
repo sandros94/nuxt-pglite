@@ -4,7 +4,7 @@ import type { Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 
 import type { ClientOptions } from './types'
-import { corePathForTypes, importedPackages, withoutExtension } from './utils/imports'
+import { corePathForTypes, withoutExtension } from './utils/imports'
 
 const CONFIG_ID = '#pglite/client-config'
 
@@ -46,15 +46,10 @@ export async function setupClient(options: ClientOptions, nuxt: Nuxt, resolver: 
   }
 
   // The worker is an ES module and PGlite must not be pre-bundled: its wasm
-  // and the worker entry are resolved relative to the package. Nor may the
-  // packages the config imports be, since the optimizer would inline PGlite
-  // into their chunk and lose those references again.
+  // and the worker entry are resolved relative to the package.
   nuxt.options.vite.optimizeDeps ||= {}
   nuxt.options.vite.optimizeDeps.exclude ||= []
-  nuxt.options.vite.optimizeDeps.exclude.push(
-    '@electric-sql/pglite',
-    ...(configPath ? await importedPackages(configPath) : []),
-  )
+  nuxt.options.vite.optimizeDeps.exclude.push('@electric-sql/pglite')
   nuxt.options.vite.worker ||= {}
   nuxt.options.vite.worker.format = 'es'
 

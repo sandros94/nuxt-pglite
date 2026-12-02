@@ -34,7 +34,9 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
     configKey: 'pglite',
     compatibility: {
       nuxt: '>=4.6.0',
-      nitro: '>=2.13.0',
+      // Nitro 3 nightlies are versioned `3.0.1-<date>`, below every dated
+      // release, so a range cannot tell their age and all of them pass.
+      nitro: '^2.13.0 || >=3.0.1-0 <3.0.2 || >=3.0.261029-0',
     },
   },
   defaults: DEFAULTS,

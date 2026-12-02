@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { getNitroVersion } from '@nuxt/kit'
 import { describe, expect, it } from 'vitest'
 import { $fetch, setup, useTestContext } from '@nuxt/test-utils/e2e'
 
@@ -11,12 +12,10 @@ import { $fetch, setup, useTestContext } from '@nuxt/test-utils/e2e'
 describe('e2e: module against the basic fixture', async () => {
   await setup({
     rootDir: fileURLToPath(new URL('../fixtures/basic', import.meta.url)),
-    // Workaround: on Nuxt 4 (Nitro 2) the test build rewrites the fixture's
-    // `.nuxt/tsconfig.server.json` with paths into its temporary build
-    // directory, breaking type-aware linting once that directory is removed.
-    // Spread so that Nitro 3, which has no such option, still type-checks.
-    // oxlint-disable-next-line unicorn/no-useless-spread
-    nuxtConfig: { nitro: { typescript: { ...{ generateTsConfig: false } } } },
+  })
+
+  it('builds with Nitro 2', () => {
+    expect(getNitroVersion(useTestContext().nuxt)).toBe(2)
   })
 
   it('renders the index page', async () => {

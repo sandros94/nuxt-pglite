@@ -6,7 +6,6 @@ import {
   addServerTemplate,
   addTypeTemplate,
   findPath,
-  getNitroVersion,
   importModule,
   useLogger,
   useTerminal,
@@ -25,7 +24,7 @@ import { resolveSocketEnv } from './runtime/socket/env'
 import { createInstance } from './runtime/core/instance'
 import { createDataDirParents, hostDataDir } from './utils/data-dir'
 import { resetInstance } from './instance'
-import { corePathForTypes, importedPackages, withoutExtension } from './utils/imports'
+import { corePathForTypes, withoutExtension } from './utils/imports'
 import type { PGliteSocketServer } from './runtime/socket/server'
 import type { ServerOptions, SocketOptions } from './types'
 
@@ -124,20 +123,11 @@ export async function setupServer(
         `export default resolveEnvConfig({ ...defaults, ...userConfig }, ${JSON.stringify(nuxtEnv(nuxt))})`,
       ].join('\n'),
   })
-  // PGlite loads its wasm and the extension bundles from files next to its
-  // code, which a bundled copy no longer has. Nitro 2 keeps dependencies
-  // external; Nitro 3 bundles them unless traced as whole packages.
-  if (getNitroVersion(nuxt) !== 2) {
-    const nitro: { preset?: string; traceDeps?: (string | RegExp)[] } = nuxt.options.nitro
-    const imported = configPath ? await importedPackages(configPath) : []
-    nitro.traceDeps = [...(nitro.traceDeps ?? []), '@electric-sql/pglite*', ...imported]
-  }
-
   addServerImports([{ name: 'usePGlite', from: resolver.resolve('./runtime/server') }])
 
   addNitroPlugin({
-    nitro2: resolver.resolve('./runtime/server/plugins/pglite.nitro2'),
-    nitro3: resolver.resolve('./runtime/server/plugins/pglite.nitro3'),
+    nitro2: resolver.resolve('./runtime/server/plugins/nitro2/pglite'),
+    nitro3: resolver.resolve('./runtime/server/plugins/nitro3/pglite'),
   })
 
   return { socket }

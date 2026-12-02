@@ -13,6 +13,13 @@ import type { PGliteSocketServer } from '../../../src/runtime/socket'
 
 const exec = promisify(execFile)
 
+// PostgreSQL's command-line client is a system package, not a dependency:
+// its test is skipped where it is not installed, except in CI.
+const hasPsql = await exec('psql', ['--version']).then(
+  () => true,
+  () => false,
+)
+
 /**
  * The clients a dev database must satisfy: each one runs its own flavour of
  * the extended protocol (named statements, pipelining, pools), which is what
@@ -114,7 +121,7 @@ describe('socket server compatibility', () => {
     })
   })
 
-  describe('psql', () => {
+  describe.skipIf(!hasPsql && !process.env.CI)('psql', () => {
     it('runs a script', async () => {
       const { stdout } = await exec('psql', [
         server.url,

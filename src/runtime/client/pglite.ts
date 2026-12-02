@@ -1,8 +1,8 @@
 import { PGliteWorker } from '@electric-sql/pglite/worker'
 import { createError } from '#imports'
 
-import { createPGliteProvider } from '../core/provider'
-import type { PGliteProvider } from '../core/provider'
+import { createInstanceProvider } from '../core/holder'
+import type { PGliteProvider } from '../core/holder'
 import type { PGliteClientInstanceFor } from './config'
 import config from '#pglite/client-config'
 
@@ -20,7 +20,7 @@ function createProvider(): PGliteProvider<Instance> {
     ...options
   } = config
 
-  return createPGliteProvider({
+  return createInstanceProvider({
     create: () =>
       PGliteWorker.create(
         new Worker(new URL('./worker', import.meta.url), { type: 'module', name: 'pglite' }),

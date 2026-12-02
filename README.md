@@ -86,6 +86,7 @@ Guides, recipes and the reference live at **[nuxt-pglite.s94.dev](https://nuxt-p
 - Install dependencies using `pnpm install`, then `pnpm dev:prepare` (stubs `dist/`, prepares the playgrounds, the test fixtures and the docs)
 - Develop with `pnpm dev` (`playgrounds/basic`), `pnpm -F ./playgrounds/<name> dev` (any other playground) or `pnpm run docs` (documentation site)
 - Run tests using `pnpm test`; `pnpm lint`, `pnpm fmt` and `pnpm typecheck` for the rest
+- Run the browser tests using `pnpm test:browser`, after `pnpm exec playwright install chromium`
 - Build with `pnpm build`; `pnpm dev:prepare` restores the stub afterwards
 
 The suite also runs against the Nuxt 5 nightly, locally only until Nuxt 5 reaches a release candidate. Append the overrides to `pnpm-workspace.yaml`, install without the frozen lockfile, run the checks, then revert both files:
