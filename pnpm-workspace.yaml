@@ -4,11 +4,11 @@ packages:
   - test/fixtures/*
 
 catalog:
-  '@electric-sql/pglite': npm:@electric-sql/pglite@^0.5.13
-  "@electric-sql/pglite-pgvector": npm:@electric-sql/pglite-pgvector@^0.0.15
+  '@electric-sql/pglite': npm:@electric-sql/pglite@^0.6.0
+  "@electric-sql/pglite-pgvector": npm:@electric-sql/pglite-pgvector@^0.1.0
   "@types/pg": npm:@types/pg@^8.23.1
-  drizzle-kit: npm:drizzle-kit@1.0.0-rc.5
-  drizzle-orm: npm:drizzle-orm@1.0.0-rc.5
+  drizzle-kit: npm:drizzle-kit@1.0.0-rc.5-ab785fc
+  drizzle-orm: npm:drizzle-orm@1.0.0-rc.5-ab785fc
   nitro: npm:nitro@^3.0.261103-rc
   nitropack: npm:nitropack@2.14.0
   nuxt: npm:nuxt@^4.7.1
@@ -18,7 +18,7 @@ catalog:
 overrides:
   # docs: 2.2.0's `strong` handler recurses forever under remark-mdc 3.11
   # (every `**bold**`), which breaks the llms-full.txt prerender.
-  mdast-util-to-markdown: 2.2.1
+  mdast-util-to-markdown: 2.2.6
 
 minimumReleaseAgeStrict: true
 
