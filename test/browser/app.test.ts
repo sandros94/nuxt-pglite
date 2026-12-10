@@ -60,20 +60,24 @@ test.describe('the instance in a page', () => {
     await other.close()
   })
 
-  test('runs an app action for the DevTools tab', async () => {
+  test('describes the instance and runs an app action for the DevTools tab', async () => {
     test.skip(test.info().project.name !== 'dev', 'DevTools is development tooling')
 
     /**
      * The same path the DevTools iframe takes: the app's `NuxtApp`, under a
      * `Symbol.for()` key.
      */
-    const outcome = await page.evaluate(() => {
+    const { info, outcome } = await page.evaluate(async () => {
       const root = document.querySelector<AppRoot>('#__nuxt')!
       // oxlint-disable-next-line no-underscore-dangle -- where Vue keeps the app of a mounted element
       const nuxtApp = root.__vue_app__.config.globalProperties.$nuxt
-      return nuxtApp[Symbol.for('nuxt-pglite:devtools')]!.run('count')
+      const bridge = nuxtApp[Symbol.for('nuxt-pglite:devtools')]!
+
+      return { info: bridge.describe(), outcome: await bridge.run('count') }
     })
 
+    // The worker's extensions, then the ones of the tab.
+    expect(info.extensions).toEqual(['vector', 'live'])
     expect(outcome).toEqual({ ok: true, result: { count: 3 } })
   })
 })

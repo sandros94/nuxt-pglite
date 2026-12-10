@@ -8,6 +8,7 @@ import type {
 } from '../../core/actions'
 import { pglite } from '../pglite'
 import config from '#pglite/app-config'
+import workerConfig from '#pglite/worker-config'
 
 /** What the DevTools page calls on the app, which DevTools hands it as `__NUXT_DEVTOOLS_HOST__.nuxt`. */
 export interface PGliteDevtoolsBridge {
@@ -27,7 +28,8 @@ export default defineNuxtPlugin({
   env: { islands: false },
   setup(nuxtApp) {
     const bridge: PGliteDevtoolsBridge = {
-      describe: () => describeInstance(config, 'app'),
+      // The app's part of the config holds no `extensions`: the worker's part does.
+      describe: () => describeInstance({ ...config, extensions: workerConfig.extensions }, 'app'),
       run: (id) =>
         runAction(config.devtoolsActions, 'app', id, async () => ({ pg: await pglite.use() })),
       query: (sql) => runQuery(() => pglite.use(), sql),
