@@ -2,22 +2,26 @@ import { SOCKET_PROVIDERS } from './providers'
 import type { SocketProvider } from './providers'
 
 /**
- * Variables to export for the socket, by name: a function receives the socket
- * URL, a string is exported as is.
+ * Variables to set for the socket, by name. A string is the value as is. A
+ * function receives the socket URL and returns the value.
+ *
+ * @example
+ * ```ts
+ * const env: SocketEnv = {
+ *   DATABASE_URL: (url) => url,
+ *   DATABASE_SSL: 'false',
+ * }
+ * ```
  */
 export type SocketEnv = Record<string, string | ((url: string) => string)>
 
+/** See `env` and `provider` in the module's socket options. */
 export interface SocketEnvOptions {
   env?: string | false | SocketEnv
   provider?: SocketProvider
 }
 
-/**
- * The variables the socket exports, with their values: `DATABASE_URL` by
- * default, the provider's variables in its place when one is set, the `env`
- * map merged over them. A string `env` names a single variable for the URL;
- * `false` exports nothing.
- */
+/** Returns the socket's variables: `DATABASE_URL` or the provider's, with `env` merged over them. */
 export function resolveSocketEnv(
   { env, provider }: SocketEnvOptions,
   url: string,

@@ -1,10 +1,12 @@
 import { PGlite } from '@electric-sql/pglite'
 import { worker } from '@electric-sql/pglite/worker'
 
-import config from '#pglite/client-config'
+import config from '#pglite/worker-config'
 
-// The main thread sends its serializable options (`dataDir`, …); the
-// extensions, which are not, come from the config both sides import.
+/**
+ * Extensions cannot be posted from the main thread, so they come from the
+ * worker's own part of the config.
+ */
 void worker({
   init: (options) => PGlite.create({ ...options, extensions: config.extensions }),
 })

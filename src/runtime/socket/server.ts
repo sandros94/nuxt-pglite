@@ -15,6 +15,7 @@ import {
 } from './connection'
 import { routeNotifications } from './notifications'
 
+/** Options of `createPGliteSocketServer()`. */
 export interface PGliteSocketServerOptions {
   /**
    * Interface to listen on.
@@ -23,93 +24,87 @@ export interface PGliteSocketServerOptions {
   host?: string
 
   /**
-   * Port to listen on. 0 picks a random free port.
+   * Port to listen on. `0` picks a free port.
    * @default 0
    */
   port?: number
 
   /**
-   * Directory to serve a Unix socket from instead of `host`. The socket file
-   * is named `.s.PGSQL.<port>` (5432 unless `port` is set), which is where
-   * Postgres clients look when given a directory as host. A stale socket file
-   * left behind by a server that did not shut down cleanly is removed first.
+   * Directory to serve a Unix socket from, instead of `host`. The socket file
+   * is `.s.PGSQL.<port>`, with port 5432 unless `port` is set, where Postgres
+   * clients look when given a directory as host. The server first removes a
+   * stale socket file.
    */
   path?: string
 
   /**
-   * Clients beyond this many concurrent connections are refused with SQLSTATE
-   * 53300 (`too_many_connections`).
+   * Maximum number of clients connected at once. The server refuses clients
+   * past it with SQLSTATE 53300 (`too_many_connections`).
    * @default Infinity
    */
   maxConnections?: number
 
   /**
-   * Milliseconds a client may hold the backend idle inside a transaction
-   * before its connection is terminated with SQLSTATE 25P03
-   * (`idle_in_transaction_session_timeout`), which rolls the transaction back
-   * and frees the backend for the waiting clients. 0 disables the timeout.
+   * Milliseconds a client may stay idle inside a transaction before the server
+   * disconnects it with SQLSTATE 25P03. The server rolls back its transaction,
+   * and the other clients go on. `0` disables the timeout.
    * @default 0
    */
   idleInTransactionTimeout?: number
 
   /**
-   * User name put in `url`. Clients are not authenticated.
+   * User name in `url`. The server does not authenticate clients.
    * @default 'postgres'
    */
   user?: string
 
   /**
-   * Database name put in `url`. Every name reaches the same database.
+   * Database name in `url`. Every name reaches the same database.
    * @default 'postgres'
    */
   database?: string
 
-  /**
-   * Receives unexpected connection errors (a client resetting its connection
-   * is expected).
-   */
+  /** Receives unexpected connection errors, but not a client resetting its connection. */
   logger?: (...message: unknown[]) => void
 }
 
+/** A running or stopped socket server, returned by `createPGliteSocketServer()`. */
 export interface PGliteSocketServer {
   /**
-   * Connection string for the clients. Throws until `listen()` has resolved.
+   * Connection URL for clients.
+   *
+   * @throws {Error} Until `listen()` has resolved.
    */
   readonly url: string
 
-  /**
-   * Address the server listens on, undefined while not listening.
-   */
+  /** Address the server listens on. `undefined` while not listening. */
   readonly address: { host: string; port: number } | { path: string; port: number } | undefined
 
-  /**
-   * Number of open client sockets.
-   */
+  /** Number of open client connections. */
   readonly connections: number
 
+  /** Starts listening. Resolves with the server once clients can connect. */
   listen(): Promise<PGliteSocketServer>
 
   /**
-   * Serves `db` from now on, ending a refusal: the URL stays the same, so a
-   * recreated instance takes the place of the previous one. The clients of
-   * the previous instance are disconnected, rolling back their transactions;
-   * that instance is left open, as it belongs to the caller.
+   * Serves `db` from now on, behind the same URL, and ends a refusal.
+   * Disconnects the clients of the previous instance and rolls back their
+   * transactions. The previous instance stays open: close it yourself.
    */
   serve(db: PGlite): Promise<void>
 
   /**
-   * Stops serving the instance and refuses every new client until `serve()`:
-   * its handshake ends with a FATAL ErrorResponse, SQLSTATE 57P03
-   * (`cannot_connect_now`), the message `PGlite is not ready: <reason>` and
-   * `hint` when given. Connected clients are disconnected, rolling back their
-   * transactions; the instance is left open, for the caller to close.
+   * Refuses every new client until `serve()`. Their handshake fails with
+   * SQLSTATE 57P03 and the message `PGlite is not ready: <reason>`, plus
+   * `hint` when given. Disconnects connected clients and rolls back their
+   * transactions. The instance stays open: close it yourself.
    */
   refuse(reason: Error, options?: { hint?: string }): Promise<void>
 
   /**
-   * Destroys the client sockets, rolling back their open transactions, stops
-   * listening and waits for the message being executed. The PGlite instance
-   * is left open: it belongs to the caller.
+   * Disconnects every client, rolling back open transactions, and stops
+   * listening. Waits for the statement running on the instance. The instance
+   * stays open: close it yourself.
    */
   close(): Promise<void>
 }
@@ -117,16 +112,17 @@ export interface PGliteSocketServer {
 // What Postgres reports once `max_connections` is reached.
 const TOO_MANY_CLIENTS: Termination = { code: '53300', message: 'sorry, too many clients already' }
 
-// What Postgres reports while it starts up or recovers: the closest standard
-// code for an instance that cannot be served right now.
+// What Postgres reports while it starts up or recovers.
 const notReady = (reason: string, hint?: string): Termination => ({
   code: '57P03',
   message: `PGlite is not ready: ${reason}`,
   hint,
 })
 
-// Wildcard addresses accept connections but are not a destination on every
-// platform, so the URL points at the loopback interface instead.
+/**
+ * Wildcard addresses are not a valid destination on every platform, so the
+ * URL points at loopback instead.
+ */
 const CONNECTABLE_HOSTS: Record<string, string> = { '0.0.0.0': '127.0.0.1', '::': '::1' }
 
 interface Listening {
@@ -134,7 +130,6 @@ interface Listening {
   address: { host: string; port: number } | { path: string; port: number }
 }
 
-// The instance being served, with what its clients share.
 interface Served {
   backend: Backend
   serverParameters: Map<string, string>
@@ -143,10 +138,33 @@ interface Served {
 }
 
 /**
- * Creates a Postgres wire-protocol server in front of `db`. The server neither
- * opens nor closes `db`. With `null` it refuses clients (SQLSTATE 57P03) until
- * `serve()` hands it an instance, e.g. one whose creation failed and is
- * retried.
+ * Creates a Postgres wire-protocol server in front of a PGlite instance, so
+ * any Postgres client can connect to it through a URL. Call `listen()` to
+ * start it. The server never opens or closes `db`: close it yourself after
+ * `close()`.
+ *
+ * Clients share the instance's single session. One client runs at a time,
+ * from its first query until it is idle outside a transaction, and the others
+ * wait in turn. Pass `null` to refuse clients (SQLSTATE 57P03) until you call
+ * `serve()`.
+ *
+ * @example
+ * ```ts
+ * import { PGlite } from '@electric-sql/pglite'
+ * import { createPGliteSocketServer } from 'nuxt-pglite/socket'
+ * import { Client } from 'pg'
+ *
+ * const db = await PGlite.create()
+ * const server = await createPGliteSocketServer(db).listen()
+ *
+ * const client = new Client({ connectionString: server.url })
+ * await client.connect()
+ * await client.query('SELECT 1')
+ * await client.end()
+ *
+ * await server.close()
+ * await db.close()
+ * ```
  */
 export function createPGliteSocketServer(
   db: PGlite | null,
@@ -168,7 +186,7 @@ export function createPGliteSocketServer(
   let admitted = 0
   let nextProcessId = 1
 
-  // What to serve, kept while not listening; exactly one of them is set.
+  // What to serve while not listening. Exactly one of them is set.
   let instance = db ?? undefined
   let refusal = db ? undefined : notReady('no instance to serve yet')
 
@@ -177,8 +195,10 @@ export function createPGliteSocketServer(
   let listening: Promise<PGliteSocketServer> | undefined
   let closing: Promise<void> | undefined
 
-  // Starting, stopping and switching instances run one at a time: each reads
-  // and replaces what the previous one left.
+  /**
+   * Starting, stopping and switching run one at a time: each reads and
+   * replaces what the previous one left.
+   */
   let queue: Promise<unknown> = Promise.resolve()
   const exclusive = <T>(task: () => Promise<T>): Promise<T> => {
     const run = queue.then(task)
@@ -214,22 +234,23 @@ export function createPGliteSocketServer(
   const detach = async ({ backend, connections: clients, unsubscribe }: Served) => {
     unsubscribe()
 
-    // Destroying releases the sessions first, so that the backend still
-    // cleans up after them while it closes.
+    /**
+     * Destroy first: it releases the sessions, so the backend still cleans up
+     * after them while it closes.
+     */
     const socketsClosed = Array.from(clients, (connection) => connection.destroy())
 
     await Promise.all([backend.close(), ...socketsClosed])
   }
 
-  // A client is admitted when its startup message arrives, not when its
-  // socket is accepted: one accepted during a refusal or a switch is served
-  // if an instance is by then. Until then it belongs to no instance, so a
-  // switch leaves it alone.
+  /**
+   * Admission happens when the startup message arrives, not on accept: a
+   * socket accepted during a refusal or a switch is served if an instance is
+   * by then. Until admitted it belongs to no instance, so a switch skips it.
+   */
   const accept = (socket: Socket) => {
     let target: Served | undefined
 
-    // How the handshake ends: in a session on the served instance, or in an
-    // error when there is none or no room for one more client.
     const admit = (): Admission => {
       if (!served) {
         return { refusal: refusal ?? notReady('switching instances') }
@@ -345,8 +366,10 @@ export function createPGliteSocketServer(
       stopping.server.close((error) => (error ? reject(error) : resolve()))
     })
 
-    // Long-lived clients (pools, LISTEN) would otherwise keep the server
-    // open; refused clients are not attached to an instance.
+    /**
+     * Every socket, not only the served instance's: long-lived clients (pools,
+     * LISTEN) keep the server open, and refused clients belong to no instance.
+     */
     const socketsClosed = Array.from(connections.values(), (connection) => connection.destroy())
 
     await Promise.all([serverClosed, detaching && detach(detaching), ...socketsClosed])
@@ -448,9 +471,10 @@ export function createPGliteSocketServer(
     close() {
       const started = listening
 
-      // Cleared now rather than once stopped: a `listen()` right after this
-      // call starts over once the close is done, instead of handing back the
-      // server being closed.
+      /**
+       * Cleared now, not once stopped: a `listen()` right after this call must
+       * start over after the close, not return the server being closed.
+       */
       listening = undefined
 
       // A close in progress covers everything but a start queued after it.
@@ -477,9 +501,10 @@ export function createPGliteSocketServer(
   return socketServer
 }
 
-// A socket file left behind by a server that did not shut down cleanly makes
-// `listen` fail with EADDRINUSE. It is removed only when nothing accepts
-// connections on it, so a running server is never displaced.
+/**
+ * A socket file left by a server that did not shut down cleanly makes `listen`
+ * fail with EADDRINUSE. Remove it only when nothing accepts connections on it.
+ */
 async function removeStaleSocket(path: string): Promise<void> {
   const stats = await lstat(path).catch(() => undefined)
 

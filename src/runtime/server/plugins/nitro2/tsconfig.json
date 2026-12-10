@@ -7,6 +7,11 @@
   },
   "include": [
     "../../../../../test/fixtures/basic/.nuxt/types/nitro-nuxt.d.ts",
+    /**
+     * The fixture's config file is part of the program, through the type of
+     * `#pglite/server-config`, and uses the server's auto-imports.
+     */
+    "../../../../../test/fixtures/basic/.nuxt/types/nitro-imports.d.ts",
     "../../../../schema.d.ts",
     "./**/*.ts"
   ]

@@ -1,7 +1,6 @@
 /**
- * A Postgres wire-protocol server in front of a PGlite instance, so that any
- * Postgres client (drivers, migration tools, `psql`) can use PGlite as if it
- * were a running server. Depends only on PGlite and `node:*` built-ins.
+ * `nuxt-pglite/socket`: serves a PGlite instance over the Postgres wire
+ * protocol, for drivers and tools such as `pg` or `psql`. Node.js only.
  */
 
 export { createPGliteSocketServer } from './server'

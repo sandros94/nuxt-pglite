@@ -7,39 +7,63 @@ import type { TestDatabaseOptions, TestSocketOptions } from './database'
 
 declare module 'vitest' {
   interface ProvidedContext {
-    /** The database `definePGliteGlobalSetup` serves for the run: `inject('pglite')`. */
+    /**
+     * The database `definePGliteGlobalSetup()` serves for the run.
+     *
+     * @example
+     * ```ts
+     * import { inject } from 'vitest'
+     *
+     * const { url, env } = inject('pglite')
+     * ```
+     */
     pglite: { url: string; env: Record<string, string> }
   }
 }
 
+/** Options of `definePGliteGlobalSetup()`: those of `createTestDatabase()`, with the socket always on. */
 export interface PGliteGlobalSetupOptions<E extends Extensions = {}> extends Omit<
   TestDatabaseOptions<E>,
   'socket'
 > {
   /**
-   * The test files run in workers, which reach the database through the
-   * socket only, so it cannot be turned off.
+   * Socket options. Test files run in workers, which reach the database
+   * through the socket only, so you cannot turn it off.
    * @default true
    */
   socket?: true | TestSocketOptions
 }
 
-/** What the setup reads of the vitest project it runs for. */
 type GlobalSetupProject = Pick<TestProject, 'provide'> & {
   config: Pick<TestProject['config'], 'root'>
 }
 
 /**
- * A vitest `globalSetup` module: one database for the run, created before
- * the workers start, served over the socket and torn down once the run ends.
- * Its variables are exported (unless `exportEnv: false`) before the workers
- * are spawned, so they inherit them; it is also provided as `pglite`. A
- * relative `config` resolves from the project's root unless `rootDir` says
- * otherwise.
+ * Returns a Vitest `globalSetup` that creates one database for the whole run,
+ * serves it over a socket and closes it once the run ends.
  *
+ * - It sets the socket's variables, such as `DATABASE_URL`, before the test
+ *   workers start, so they inherit them. Pass `exportEnv: false` to skip.
+ * - `inject('pglite')` returns `{ url, env }` in the tests.
+ * - A relative `config` resolves from the Vitest project's root, unless you
+ *   set `rootDir`.
+ *
+ * @example
  * ```ts
- * // test/pglite.setup.ts, listed in `test.globalSetup`
+ * // test/pglite.setup.ts
+ * import { definePGliteGlobalSetup } from 'nuxt-pglite/testing/vitest'
+ *
  * export default definePGliteGlobalSetup({ config: 'server/pglite.config' })
+ * ```
+ *
+ * @example
+ * ```ts
+ * // vitest.config.ts
+ * import { defineConfig } from 'vitest/config'
+ *
+ * export default defineConfig({
+ *   test: { globalSetup: ['./test/pglite.setup.ts'] },
+ * })
  * ```
  */
 export function definePGliteGlobalSetup<E extends Extensions = {}>(
@@ -51,7 +75,6 @@ export function definePGliteGlobalSetup<E extends Extensions = {}>(
       rootDir: options.rootDir ?? project.config.root,
       socket: options.socket ?? true,
     })
-    // Served, so `url` is set.
     project.provide('pglite', { url: db.url!, env: db.env })
     return () => db.close()
   }

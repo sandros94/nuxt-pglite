@@ -22,8 +22,10 @@ import {
   splitMessages,
 } from './protocol'
 
-// Settings a real server reports through ParameterStatus after authentication.
-// Clients rely on some of them (e.g. `server_version`, `integer_datetimes`).
+/**
+ * What a real server reports through ParameterStatus after authentication.
+ * Clients rely on some, such as `server_version` and `integer_datetimes`.
+ */
 const REPORTED_PARAMETERS = [
   'server_version',
   'server_encoding',
@@ -41,7 +43,7 @@ const REPORTED_PARAMETERS = [
   'scram_iterations',
 ]
 
-// Settings PGlite doesn't expose through `pg_settings` are left out.
+// Leaves out the settings PGlite does not expose through `pg_settings`.
 export async function readServerParameters(db: PGlite): Promise<Map<string, string>> {
   const { rows } = await db.query<{ name: string; setting: string }>(
     'SELECT name, setting FROM pg_settings WHERE name = ANY($1)',
@@ -51,15 +53,16 @@ export async function readServerParameters(db: PGlite): Promise<Map<string, stri
   return new Map(rows.map(({ name, setting }) => [name, setting]))
 }
 
-// A FATAL error the server ends a connection with.
 export interface Termination {
   code: string
   message: string
   hint?: string
 }
 
-// Settings the in-process code changed for the session before the server
-// started (an `init` hook's `SET search_path`, …), to survive client resets.
+/**
+ * Session settings in-process code set before the server started (an `init`
+ * hook's `SET search_path`), restored after a client's reset.
+ */
 export async function readSessionSettings(
   db: PGlite,
 ): Promise<{ name: string; setting: string }[]> {
@@ -70,76 +73,49 @@ export async function readSessionSettings(
   return rows
 }
 
-// How a client's handshake ends.
 export type Admission =
   | {
       backend: Backend
-
-      /**
-       * Reported to the client through ParameterStatus during the handshake.
-       */
+      /** Reported to the client through ParameterStatus during the handshake. */
       serverParameters: ReadonlyMap<string, string>
 
       refusal?: undefined
     }
   | {
-      /**
-       * The error the handshake ends with instead of opening a session: there
-       * may be no backend to open one on.
-       */
       refusal: Termination
     }
 
 export interface ConnectionOptions {
-  /**
-   * Unique per connection. Reported as the backend process id and used to
-   * namespace the connection's prepared statements.
-   */
+  /** Reported as the backend process id and used to prefix the connection's prepared statements. */
   processId: number
 
   onError: (error: unknown) => void
 
-  /**
-   * Called when the client is a CancelRequest, with the process id and secret
-   * key it names: the connection they belong to is found by the caller.
-   */
+  /** Called for a CancelRequest. The caller finds the connection `processId` names. */
   cancel: (processId: number, secretKey: number) => void
 
-  /**
-   * Called once, when the client's startup message arrives: what is served
-   * then, rather than when the socket was accepted, decides the handshake.
-   */
+  /** Called once, when the startup message arrives. */
   admit: () => Admission
 }
 
 export interface Connection {
-  /**
-   * Releases the session on the backend right away and destroys the socket.
-   * Resolves once the socket has closed.
-   */
+  /** Releases the session on the backend right away, then destroys the socket. Resolves once it has closed. */
   destroy(): Promise<void>
 
-  /**
-   * Cancels the query the client is waiting on the backend for, when
-   * `secretKey` is the one it was given; otherwise does nothing, as Postgres
-   * does.
-   */
+  /** Cancels the query waiting for the backend when `secretKey` matches. Otherwise does nothing, as Postgres does. */
   cancel(secretKey: number): void
 }
 
-// Emulates the startup handshake, then frames the client's messages and hands
-// them to the shared backend.
 export function serveConnection(socket: Socket, options: ConnectionOptions): Connection {
   const { onError, processId } = options
 
-  // Prepared statements live in the single backend session, so two clients
-  // preparing the same name would collide. The prefix is short because
-  // Postgres keys statements on the first 63 bytes of the name. The
-  // statements left with the prefix are deallocated when the client leaves.
+  /**
+   * Prepared statements share PGlite's single session, so each client's
+   * statements get a prefix. Keep it short: Postgres keys statements on their
+   * first 63 bytes.
+   */
   const statementPrefix = `${String(processId)}_`
 
-  // Proves a CancelRequest comes from the client, which got it through
-  // BackendKeyData.
   const secretKey = randomInt(-(2 ** 31), 2 ** 31)
 
   let phase: 'startup' | 'ready' | 'closed' = 'startup'
@@ -150,9 +126,11 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
     socket.once('close', () => resolve())
   })
 
-  // Responses are written per message, so Nagle's algorithm would hold each
-  // one back until the client acknowledges the previous one. Postgres sets
-  // TCP_NODELAY on its sockets too.
+  /**
+   * The connection writes responses per message: Nagle's algorithm would hold
+   * each one back until the previous one is acknowledged. Postgres sets
+   * TCP_NODELAY too.
+   */
   socket.setNoDelay(true)
 
   const write = (bytes: Uint8Array) => {
@@ -161,23 +139,22 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
     }
   }
 
-  // Ends the connection at the client's request: the messages queued before
-  // still run, then the session is cleaned up.
+  // At the client's request: the messages queued before still run.
   const close = () => {
     phase = 'closed'
     session?.release({ drain: true })
     socket.end()
   }
 
-  // Releases the session before the socket closes, so the backend is free for
-  // the other clients even if the client never reads the error.
+  /**
+   * Before the socket closes, so the backend is free for the other clients
+   * even if this one never reads the error.
+   */
   const release = () => {
     phase = 'closed'
     session?.release()
   }
 
-  // Ends the connection at the server's initiative, the way Postgres does:
-  // with a FATAL ErrorResponse.
   const terminate = ({ code, hint, message }: Termination) => {
     release()
 
@@ -234,8 +211,7 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
 
           break
 
-        // A connection of its own, closed without a response, as Postgres
-        // does.
+        // A connection of its own, closed without a response, as Postgres does.
         case 'cancel-request':
           options.cancel(packet.processId, packet.secretKey)
           close()
@@ -257,8 +233,7 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
             )
           }
 
-          // The startup parameters (user, database, options) are not validated:
-          // the server trusts every client and has one database.
+          // The socket does not validate startup parameters (user, database, options).
           session = openSession(admission.backend)
           write(
             concatBytes(
@@ -278,9 +253,10 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
     }
   }
 
-  // SQL-level prepared statements live in the same namespace as the
-  // protocol-level ones. `DEALLOCATE ALL` becomes the client's own statements
-  // only, as it would be on a real server.
+  /**
+   * SQL-level prepared statements share the protocol-level namespace, so they
+   * get the prefix too.
+   */
   const rewriteSqlStatements = (message: Uint8Array): Uint8Array => {
     const text = readQueryText(message)
     if (text === undefined) {
@@ -299,8 +275,10 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
     buffer = rest
 
     for (const message of messages) {
-      // PGlite keeps its session alive on Terminate, so it is not forwarded;
-      // what came before it is queued first, so it still runs.
+      /**
+       * Not forwarded: PGlite keeps its session alive on Terminate. What came
+       * before it is queued first, so it still runs.
+       */
       if (message[0] === FrontendMessage.Terminate) {
         active.send(forwarded)
         forwarded.length = 0

@@ -1,16 +1,39 @@
 /**
- * Framework-agnostic PGlite helpers: configuration and lazy instance
- * management, so it stays usable from any runtime, browser included.
+ * `nuxt-pglite/core`: the config helpers and the instance provider, usable
+ * outside Nuxt and in the browser.
  */
-export { definePGliteConfig } from './config'
-export { assertConfigKind, resolveEnvConfig } from './kind'
-export type { ConfigKind, EnvOverrides } from './kind'
+export {
+  definePGliteAppConfig,
+  definePGliteServerConfig,
+  resolveEnvConfig,
+  resolvePGliteAppConfig,
+  resolvePGliteServerConfig,
+} from './config'
 export type {
-  PGliteConfig,
+  EnvOverrides,
+  PGliteAppAction,
+  PGliteAppActionContext,
+  PGliteAppConfig,
+  PGliteAppInstanceFor,
+  PGliteAppMainThreadInstanceFor,
+  PGliteAppWorkerInstanceFor,
+  PGliteEnv,
+  PGliteHookContext,
   PGliteInstanceFor,
+  PGliteRuntimeConfig,
   PGliteServerAction,
   PGliteServerActionContext,
+  PGliteServerConfig,
+  ResolvePGliteAppConfigOptions,
+  ResolvePGliteServerConfigOptions,
+  ResolvedPGliteAppConfig,
+  ResolvedPGliteAppConfigOf,
+  ResolvedPGliteServerConfig,
+  ResolvedPGliteServerConfigOf,
+  SerializablePGliteOptions,
+  SerializablePGliteWorkerOptions,
 } from './config'
 export type { PGliteAction, PGliteActionInfo, PGliteActionSide } from './actions'
 export { createPGliteProvider } from './provider'
+export type { PGliteProviderConfigOptions } from './provider'
 export type { Closable, InitScope, PGliteProvider, PGliteProviderOptions } from './holder'
