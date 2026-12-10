@@ -1,20 +1,27 @@
-import { defineEventHandler, readBody } from 'nuxt/server'
+import { defineEventHandler, getRequestHeader, readBody } from 'nuxt/server'
 
 import { describeInstance, runAction, runQuery } from '../../core/actions'
 import { resolveServerConfig, usePGlite } from '../utils/pglite'
+import { devSecret } from '#pglite/server-config'
 
 /**
- * The server instance's side of the devtools tab, registered in development
- * only and only while the instance lives in Nitro (no development socket).
- *
- * - `GET`: the instance's config and actions.
- * - `POST { query }`: runs SQL, every statement of it.
- * - `POST { action }`: runs the server action with that id.
- *
- * Failures are part of the response (`{ ok: false, error }`), not HTTP errors,
- * so the page shows them where they happened.
+ * Answers only the Nuxt process, which presents the secret of this `nuxt dev`
+ * start. `GET` describes the instance, `POST { query }` runs SQL,
+ * `POST { action }` runs a server action.
  */
 export default defineEventHandler(async (event) => {
+  // Compares every character, so the time it takes does not tell how much of a guess matched.
+  const expected = `Bearer ${devSecret}`
+  const given = getRequestHeader(event, 'authorization') ?? ''
+  let difference = devSecret ? given.length ^ expected.length : 1
+  for (let index = 0; index < expected.length; index++) {
+    difference |= given.charCodeAt(index) ^ expected.charCodeAt(index)
+  }
+
+  if (difference !== 0) {
+    return new Response(null, { status: 401, headers: { 'www-authenticate': 'Bearer' } })
+  }
+
   const config = resolveServerConfig()
   if (event.req.method !== 'POST') {
     return describeInstance(config, 'server')
