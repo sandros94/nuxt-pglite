@@ -1,4 +1,5 @@
 import { relative } from 'pathe'
+import { convertPathToPattern } from 'tinyglobby'
 import { addImports, addPlugin, addTemplate, addTypeTemplate, useLogger } from '@nuxt/kit'
 import type { Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
@@ -84,6 +85,16 @@ export async function setupApp(
   nuxt.options.vite.optimizeDeps.exclude.push('@electric-sql/pglite')
   nuxt.options.vite.worker ||= {}
   nuxt.options.vite.worker.format = 'es'
+
+  /**
+   * Vite's scanner reaches the config file neither through the generated module the app
+   * imports it from, nor through the worker. As an entry of its own, the packages the file
+   * imports are pre-bundled before the first page loads.
+   */
+  if (configPath) {
+    const { entries = [] } = nuxt.options.vite.optimizeDeps
+    nuxt.options.vite.optimizeDeps.entries = [...[entries].flat(), convertPathToPattern(configPath)]
+  }
 
   /**
    * A full file path: whichever bundler builds a generated module resolves its

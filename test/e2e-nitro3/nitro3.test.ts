@@ -50,6 +50,13 @@ describe('e2e: module against the Nitro 3 fixture', async () => {
     expect(exclude).toContain('@electric-sql/pglite')
     expect(exclude).not.toContain('@electric-sql/pglite-pgvector')
   })
+
+  // Vite pre-bundles before the first page loads only what the files it scans import.
+  it('has Vite scan the app config for the packages it imports', () => {
+    const { srcDir, vite } = useTestContext().nuxt!.options
+
+    expect(vite.optimizeDeps?.entries).toContain(join(srcDir, 'pglite.config.ts'))
+  })
 })
 
 async function readTree(directory: string): Promise<string> {
