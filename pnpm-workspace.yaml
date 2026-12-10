@@ -4,16 +4,17 @@ packages:
   - test/fixtures/*
 
 catalog:
-  '@electric-sql/pglite': npm:@electric-sql/pglite@^0.5.13
-  "@electric-sql/pglite-pgvector": npm:@electric-sql/pglite-pgvector@^0.0.15
-  "@types/pg": npm:@types/pg@^8.23.1
-  drizzle-kit: npm:drizzle-kit@1.0.0-rc.5
-  drizzle-orm: npm:drizzle-orm@1.0.0-rc.5
-  nitro: npm:nitro@^3.0.261103-rc
-  nitropack: npm:nitropack@2.14.0
-  nuxt: npm:nuxt@^4.7.1
-  pg: npm:pg@^8.23.1
-  vue: npm:vue@^3.5.46
+  '@electric-sql/pglite': ^0.6.1
+  '@nuxt/devtools': ^4.3.0
+  "@electric-sql/pglite-pgvector": ^0.1.1
+  "@types/pg": ^8.23.1
+  drizzle-kit: 1.0.0-rc.5
+  drizzle-orm: 1.0.0-rc.5
+  nitro: ^3.0.261103-rc
+  nitropack: 2.14.0
+  nuxt: ^4.7.1
+  pg: ^8.23.1
+  vue: ^3.5.46
 
 overrides:
   # docs: 2.2.0's `strong` handler recurses forever under remark-mdc 3.11
