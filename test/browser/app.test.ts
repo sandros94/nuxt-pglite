@@ -1,8 +1,9 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { useTestContext } from '@nuxt/test-utils/e2e'
+import { useTestContext, waitForHydration } from '@nuxt/test-utils/e2e'
 import { expect, test } from '@nuxt/test-utils/playwright'
+import type { Page } from '@playwright/test'
 
 import type { PGliteDevtoolsBridge } from '../../src/runtime/app/plugins/devtools.client'
 
@@ -10,57 +11,71 @@ interface AppRoot extends Element {
   __vue_app__: { config: { globalProperties: { $nuxt: Record<symbol, PGliteDevtoolsBridge> } } }
 }
 
-// Each test gets its own browser context, so IndexedDB starts empty.
-test('creates the instance from the app config, and keeps its data across a reload', async ({
-  page,
-  goto,
-}) => {
-  await goto('/', { waitUntil: 'hydration' })
-  const items = page.getByTestId('items').getByRole('listitem')
-
-  // Written by `init`, with a value the config computes from a CommonJS package.
-  await expect(items).toHaveText(['due 2026-01-08'])
-  // Computed by an extension package the config imports.
-  await expect(page.getByTestId('distance')).toHaveText('2')
-
-  // The list is a live query.
-  await page.getByTestId('add').click()
-  await expect(items).toHaveText(['due 2026-01-08', 'added 1'])
-
-  await page.reload()
-  await expect(items).toHaveText(['due 2026-01-08', 'added 1'])
-})
-
-test('shares the instance between tabs', async ({ page, goto, context }, { project }) => {
-  test.skip(project.name === 'main-thread', 'tabs share the instance through its worker')
-  await goto('/', { waitUntil: 'hydration' })
-  const other = await context.newPage()
-  await other.goto(page.url())
-  const items = other.getByTestId('items').getByRole('listitem')
-  await expect(items).toHaveCount(1)
-
-  await page.getByTestId('add').click()
-
-  await expect(items).toHaveText(['due 2026-01-08', 'added 1'])
-})
-
-test('runs an app action for the DevTools tab', async ({ page, goto }, { project }) => {
-  test.skip(project.name !== 'dev', 'DevTools is development tooling')
-  await goto('/', { waitUntil: 'hydration' })
-  await expect(page.getByTestId('items').getByRole('listitem')).toHaveCount(1)
-
+test.describe('the instance in a page', () => {
   /**
-   * The same path the DevTools iframe takes: the app's `NuxtApp`, under a
-   * `Symbol.for()` key.
+   * A new browser context starts from an empty IndexedDB, where the app creates its database
+   * from scratch. These tests go on in one page, so each project pays for that once.
    */
-  const outcome = await page.evaluate(() => {
-    const root = document.querySelector<AppRoot>('#__nuxt')!
-    // oxlint-disable-next-line no-underscore-dangle -- where Vue keeps the app of a mounted element
-    const nuxtApp = root.__vue_app__.config.globalProperties.$nuxt
-    return nuxtApp[Symbol.for('nuxt-pglite:devtools')]!.run('count')
+  test.describe.configure({ mode: 'serial' })
+
+  let page: Page
+  test.beforeAll(async ({ browser }) => {
+    page = await (await browser.newContext()).newPage()
+  })
+  test.afterAll(() => page.context().close())
+
+  test('creates the instance from the app config, and keeps its data across a reload', async ({
+    baseURL,
+  }) => {
+    await page.goto(baseURL!)
+    await waitForHydration(page, baseURL!, 'hydration')
+    const items = page.getByTestId('items').getByRole('listitem')
+
+    // Written by `init`, with a value the config computes from a CommonJS package.
+    await expect(items).toHaveText(['due 2026-01-08'])
+    // Computed by an extension package the config imports.
+    await expect(page.getByTestId('distance')).toHaveText('2')
+
+    // The list is a live query.
+    await page.getByTestId('add').click()
+    await expect(items).toHaveText(['due 2026-01-08', 'added 1'])
+
+    await page.reload()
+    await expect(items).toHaveText(['due 2026-01-08', 'added 1'])
   })
 
-  expect(outcome).toEqual({ ok: true, result: { count: 1 } })
+  test('shares the instance between tabs', async () => {
+    test.skip(
+      test.info().project.name === 'main-thread',
+      'tabs share the instance through its worker',
+    )
+    const other = await page.context().newPage()
+    await other.goto(page.url())
+    const items = other.getByTestId('items').getByRole('listitem')
+    await expect(items).toHaveText(['due 2026-01-08', 'added 1'])
+
+    await page.getByTestId('add').click()
+
+    await expect(items).toHaveText(['due 2026-01-08', 'added 1', 'added 2'])
+    await other.close()
+  })
+
+  test('runs an app action for the DevTools tab', async () => {
+    test.skip(test.info().project.name !== 'dev', 'DevTools is development tooling')
+
+    /**
+     * The same path the DevTools iframe takes: the app's `NuxtApp`, under a
+     * `Symbol.for()` key.
+     */
+    const outcome = await page.evaluate(() => {
+      const root = document.querySelector<AppRoot>('#__nuxt')!
+      // oxlint-disable-next-line no-underscore-dangle -- where Vue keeps the app of a mounted element
+      const nuxtApp = root.__vue_app__.config.globalProperties.$nuxt
+      return nuxtApp[Symbol.for('nuxt-pglite:devtools')]!.run('count')
+    })
+
+    expect(outcome).toEqual({ ok: true, result: { count: 3 } })
+  })
 })
 
 test('loads no file but the config files through their loader', async ({ request }, {
