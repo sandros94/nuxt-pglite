@@ -771,7 +771,7 @@
         target.actions = info.actions
         target.run = (id) => live().run(id)
         target.query = (sql) => live().query(sql)
-        target.note = 'Runs in the app, against its worker instance.'
+        target.note = 'Runs in the app, through usePGlite().'
         return target
       }
 
