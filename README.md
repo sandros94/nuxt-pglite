@@ -10,7 +10,7 @@
 
 - **Server** — a lazily created PGlite instance for your Nitro routes (`usePGlite()`), configured in `server/pglite.config.ts` with your own extensions and `init`.
 - **Development socket** — that instance served over the Postgres wire protocol while `nuxt dev` runs. `pg`, postgres.js, Drizzle, Kysely, `drizzle-kit`, `psql` reach it through `DATABASE_URL` (or a provider's variables), exactly as they reach Postgres in production. With the server side off, nothing of PGlite reaches the build.
-- **Client** — an in-browser PGlite in a Web Worker shared between tabs, with live-query composables, configured in `app/pglite.config.ts`. Off by default.
+- **App** — an in-browser PGlite in a Web Worker shared between tabs, with live-query composables, configured in `app/pglite.config.ts`. Off by default.
 - **Migrations** — `nuxt-pglite/migrations` applies a folder of SQL files from `init`, with the bookkeeping platforms such as Netlify Database use on deploy, and refuses files edited after they ran.
 - **Testing** — `nuxt-pglite/testing` builds databases from your config, forks them per test, serves them over the socket; `nuxt-pglite/testing/vitest` wires one per run.
 - **DevTools** — a tab with an SQL editor and actions that run on the server, in the browser or next to the socket (seed, reset, `drizzle-kit`…).
@@ -44,11 +44,17 @@ PGlite in development only, a real Postgres in production:
 
 ```ts
 // nuxt.config.ts
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
   modules: ['nuxt-pglite'],
   pglite: {
     server: { enabled: false },
     socket: true, // exports DATABASE_URL while `nuxt dev` runs
+  },
+  runtimeConfig: {
+    // Absolute, so that it does not depend on where `nuxt dev` is started from.
+    migrationsDir: fileURLToPath(new URL('./server/database/migrations', import.meta.url)),
   },
 })
 ```
@@ -58,7 +64,7 @@ export default defineNuxtConfig({
 import { applyMigrations } from 'nuxt-pglite/migrations'
 
 export default definePGliteServerConfig({
-  init: (pg) => applyMigrations(pg, 'server/database/migrations'),
+  init: (pg, { runtimeConfig }) => applyMigrations(pg, runtimeConfig.migrationsDir),
 })
 ```
 
@@ -67,7 +73,7 @@ Guides, recipes and the reference live at **[nuxt-pglite.s94.dev](https://nuxt-p
 - [Getting started →](https://nuxt-pglite.s94.dev/guide)
 - [Server →](https://nuxt-pglite.s94.dev/guide/server)
 - [Development socket →](https://nuxt-pglite.s94.dev/guide/socket)
-- [Client →](https://nuxt-pglite.s94.dev/guide/client)
+- [App →](https://nuxt-pglite.s94.dev/guide/app)
 - [DevTools →](https://nuxt-pglite.s94.dev/guide/devtools)
 - [Migrations →](https://nuxt-pglite.s94.dev/recipes/migrations)
 - [Testing →](https://nuxt-pglite.s94.dev/recipes/testing)
