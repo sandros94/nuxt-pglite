@@ -1,5 +1,7 @@
-// Read by the development socket only: the server side is disabled, so
-// nothing of PGlite reaches the Workers build.
+/**
+ * Read by the development socket only. The server side is disabled, so
+ * nothing of PGlite reaches the Workers build.
+ */
 export default definePGliteServerConfig({
   init: (pg) =>
     pg.exec(`

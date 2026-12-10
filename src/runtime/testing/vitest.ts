@@ -1,5 +1,4 @@
 import type { Extensions } from '@electric-sql/pglite'
-// Types only: nothing of vitest is loaded at runtime.
 import type { TestProject } from 'vitest/node'
 
 import { createTestDatabase } from './database'

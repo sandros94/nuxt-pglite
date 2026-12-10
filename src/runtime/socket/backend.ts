@@ -203,8 +203,10 @@ export class Backend {
         this.#kick()
       },
 
-      // Still honoured after `close`, so that the sessions torn down with the
-      // server leave no transaction or prepared statement behind.
+      /**
+       * Still honoured after `close`, so that the sessions torn down with the
+       * server leave no transaction or prepared statement behind.
+       */
       release: ({ drain = false } = {}) => {
         if (state.released) {
           return
@@ -229,9 +231,11 @@ export class Backend {
           this.#clearIdleTimer()
         }
 
-        // Every session gets a cleanup turn: its prepared statements and
-        // LISTENs live in the shared backend, and the last one's turn ends the
-        // shared session.
+        /**
+         * Every session gets a cleanup turn, because its prepared statements
+         * and LISTENs live in the shared backend. The last session's turn ends
+         * the shared session.
+         */
         if (!state.releasedAsOwner) {
           this.#waiting.add(state)
         }

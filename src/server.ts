@@ -267,7 +267,7 @@ async function startSocket(
       db = created
       await server.serve(created)
     } catch (error) {
-      // Refused before anything was released: the instance keeps serving.
+      // A reset that fails before anything was released leaves the instance serving.
       if (released) {
         failure = asError(error)
         /**

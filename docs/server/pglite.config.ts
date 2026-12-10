@@ -1,6 +1,8 @@
-// The module's alias rather than `nuxt-pglite/migrations`: the socket loads this
-// file through jiti, which cannot resolve the stub's exports (they point at `.js`
-// files that exist only as `.ts` in the monorepo).
+/**
+ * The module's alias rather than `nuxt-pglite/migrations`, because the socket
+ * loads this file through jiti. jiti cannot resolve the stub's exports: they
+ * point at `.js` files that exist only as `.ts` in the monorepo.
+ */
 import { applyMigrations } from '#pglite/migrations'
 
 /**

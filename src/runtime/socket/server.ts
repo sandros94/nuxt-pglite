@@ -335,7 +335,6 @@ export function createPGliteSocketServer(
 
     server.on('error', (error) => logger('Unexpected server error:', error))
 
-    // A string for a Unix socket or named pipe.
     const address = server.address()
 
     if (address === null) {
@@ -404,12 +403,14 @@ export function createPGliteSocketServer(
     },
 
     listen() {
-      // A close in progress finishes first: starting over its teardown would
-      // hand out a server about to stop.
       if (listening) {
         return listening
       }
 
+      /**
+       * A close in progress finishes first, because starting over its teardown
+       * would hand out a server about to stop.
+       */
       const run: Promise<PGliteSocketServer> = (closing ?? Promise.resolve())
         .then(() => exclusive(start))
         .catch((error: unknown) => {
@@ -430,8 +431,10 @@ export function createPGliteSocketServer(
       return exclusive(async () => {
         const previous = served
 
-        // Clients arriving during the switch are refused rather than queued
-        // on a backend about to close.
+        /**
+         * The server refuses clients arriving during the switch rather than
+         * queueing them on a backend about to close.
+         */
         served = undefined
         instance = undefined
         refusal = undefined

@@ -207,7 +207,7 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
         // `N` tells the client to continue unencrypted on the same socket.
         case 'ssl-request':
         case 'gssenc-request':
-          write(new Uint8Array([0x4e])) // 'N'
+          write(new Uint8Array([0x4e]))
 
           break
 

@@ -38,13 +38,11 @@ function createDB() {
 let db: ReturnType<typeof createDB> | undefined
 
 /**
- * Drizzle over Netlify Database. `getDatabase()` reads `NETLIFY_DB_URL`, set
- * by Netlify on a site with the database enabled and by the development
- * socket in `nuxt dev`, and picks the driver from `NETLIFY_DB_DRIVER`: Neon's
- * serverless driver under `serverless`, which Netlify sets in its functions,
- * `pg` over the wire protocol otherwise, which the socket exports as
- * `server`. While the URL is unset the route answers `503`, with
- * `reason: 'unconfigured'` as `data`.
+ * Drizzle over Netlify Database. `getDatabase()` reads `NETLIFY_DB_URL`, which
+ * Netlify sets on a site with the database enabled and the development socket
+ * sets in `nuxt dev`. It picks the driver from `NETLIFY_DB_DRIVER`: Neon's
+ * serverless driver for `serverless`, which Netlify sets in its functions, and
+ * `pg` over the wire protocol otherwise, which the socket exports as `server`.
  */
 export function useDB() {
   try {

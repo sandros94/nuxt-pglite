@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url'
 
 import type { PGliteSocketAction } from 'nuxt-pglite'
 
-/** Opens Drizzle Studio on the development socket, in a DevTools terminal. */
 const studio: PGliteSocketAction = {
   id: 'drizzle-studio',
   label: 'Open Drizzle Studio',
@@ -45,7 +44,6 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
-  // No toggle: the site follows the system theme.
   colorMode: {
     preference: 'system',
   },
@@ -56,7 +54,7 @@ export default defineNuxtConfig({
   },
 
   site: {
-    // Placeholder until the production domain is settled; `NUXT_SITE_URL` overrides it.
+    // Placeholder until the production domain is settled. `NUXT_SITE_URL` overrides it.
     url: 'https://nuxt-pglite.s94.dev',
     name: 'Nuxt PGlite',
   },
@@ -94,9 +92,11 @@ export default defineNuxtConfig({
       enabled: true,
       options: { dataDir: 'idb://nuxt-pglite-docs' },
     },
-    // No PGlite on the server: the API routes use Netlify Database through
-    // `NETLIFY_DB_URL`, which the development socket provides in `nuxt dev`
-    // (the `netlify` preset) and Netlify in production.
+    /**
+     * No PGlite on the server: the API routes use Netlify Database through
+     * `NETLIFY_DB_URL`, which the development socket sets in `nuxt dev` (the
+     * `netlify` provider) and Netlify sets in production.
+     */
     server: {
       enabled: false,
     },

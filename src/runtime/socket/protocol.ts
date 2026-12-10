@@ -28,15 +28,16 @@ const SSL_REQUEST_CODE = 80877103
 const GSSENC_REQUEST_CODE = 80877104
 const CANCEL_REQUEST_CODE = 80877102
 
-// Postgres refuses startup packets longer than this (MAX_STARTUP_PACKET_LENGTH).
+// Postgres refuses startup packets longer than this.
 const MAX_STARTUP_PACKET_LENGTH = 10000
 
-// `Int32(length) | Int32(code) | Int32(process id) | Int32(secret key)`: the
-// keys of protocol 3.0 are 4 bytes long.
+/**
+ * `Int32(length) | Int32(code) | Int32(process id) | Int32(secret key)`, as the
+ * keys of protocol 3.0 are 4 bytes long.
+ */
 const CANCEL_REQUEST_LENGTH = 16
 
-// Kind byte of Describe and Close for a prepared statement, as opposed to a
-// portal ('P').
+// Kind byte of Describe and Close for a prepared statement, as opposed to a portal ('P').
 const STATEMENT_KIND = 0x53 // 'S'
 
 // ReadyForQuery status: idle, in a transaction block, or in a failed one.
@@ -44,8 +45,10 @@ export type TransactionStatus = 'I' | 'T' | 'E'
 
 const TRANSACTION_STATUS: Record<number, TransactionStatus> = { 0x49: 'I', 0x54: 'T', 0x45: 'E' }
 
-// Packets received before the handshake completes, the only ones without a
-// leading type byte.
+/**
+ * Packets received before the handshake completes, the only ones without a
+ * leading type byte.
+ */
 export type StartupPacket =
   | { kind: 'ssl-request' }
   | { kind: 'gssenc-request' }
@@ -118,8 +121,10 @@ function int32(value: number): Uint8Array {
   return bytes
 }
 
-// `Byte1(type) | Int32(length) | body`, where `length` includes itself but not
-// the type byte.
+/**
+ * `Byte1(type) | Int32(length) | body`, where `length` includes itself but not
+ * the type byte.
+ */
 function buildMessage(type: number, ...body: Uint8Array[]): Uint8Array {
   const payload = concatBytes(...body)
   const message = new Uint8Array(5 + payload.length)
@@ -278,8 +283,10 @@ export function replaceQueryText(message: Uint8Array, sql: string): Uint8Array {
   )
 }
 
-// PGlite has no COPY-in: forwarding one spins its wasm backend forever and
-// takes the whole process with it.
+/**
+ * PGlite has no COPY-in: forwarding one spins its wasm backend forever and
+ * takes the whole process with it.
+ */
 const COPY_FROM_STDIN = /^\s*COPY\b[\s\S]*\bFROM\s+STDIN\b/iu
 
 export function isCopyFromStdin(sql: string): boolean {
@@ -462,8 +469,6 @@ function errorField(type: string, value: string): Uint8Array {
   return concatBytes(textEncoder.encode(type), cString(value))
 }
 
-// Fields: severity (S and V), SQLSTATE (C), message (M) and the optional hint
-// (H), then a null byte.
 export function buildErrorResponse({
   code,
   hint,

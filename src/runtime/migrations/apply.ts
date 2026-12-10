@@ -188,7 +188,7 @@ export async function applyMigrations(
         await tx.query(`INSERT INTO ${tracking.sql} (name) VALUES ($1)`, [name])
 
         if (digestTable) {
-          // A row left by a migration since untracked by hand is replaced.
+          // Replaces the row left by a migration that someone has since untracked by hand.
           await tx.query(
             `INSERT INTO ${digestTable.sql} (name, digest) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET digest = excluded.digest, recorded_at = now()`,
             [name, digestMigration(text)],
@@ -274,7 +274,7 @@ async function checkDrift({
     return
   }
 
-  // Applied before digests were recorded: the files are taken as they are now.
+  // Applied before digests were recorded, so the digests come from the files as they are now.
   await executor.query(
     `INSERT INTO ${digestTable.sql} (name, digest) SELECT * FROM unnest($1::text[], $2::text[]) ON CONFLICT (name) DO NOTHING`,
     [unrecorded.map((row) => row.name), unrecorded.map((row) => row.digest)],

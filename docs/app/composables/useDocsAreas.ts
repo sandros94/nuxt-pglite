@@ -1,7 +1,6 @@
 import type { ContentNavigationItem } from '@nuxt/content'
 import type { NavigationMenuItem } from '@nuxt/ui'
 
-/** Whether `path` is `section` itself or one of its pages. */
 function isWithin(path: string, section: string): boolean {
   return path === section || path.startsWith(`${section}/`)
 }

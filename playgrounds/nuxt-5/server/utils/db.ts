@@ -26,8 +26,10 @@ let env: Promise<Partial<Cloudflare.Env> | undefined> | undefined
  * request ends.
  */
 async function connectRequest() {
-  // `cloudflare:workers` is a builtin on Workers and unresolvable on Node,
-  // where a `node-server` build reads `DATABASE_URL` instead.
+  /**
+   * `cloudflare:workers` is a builtin on Workers and unresolvable on Node,
+   * where a `node-server` build reads `DATABASE_URL` instead.
+   */
   env ??= import('cloudflare:workers').then(
     (m) => m.env,
     () => undefined,
