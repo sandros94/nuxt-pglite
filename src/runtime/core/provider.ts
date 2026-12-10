@@ -30,12 +30,12 @@ export interface PGliteProviderConfigOptions {
  *
  * @example
  * ```ts
- * import { createPGliteProvider, resolvePGliteServerConfig } from 'nuxt-pglite/core'
+ * import { createPGliteProvider, resolvePGliteConfig } from 'nuxt-pglite/core'
  *
  * import config from './server/pglite.config'
  *
  * const pglite = createPGliteProvider(
- *   resolvePGliteServerConfig(config, { options: { dataDir: '.data/pglite' } }),
+ *   resolvePGliteConfig(config, { options: { dataDir: '.data/pglite' } }),
  *   { runtimeConfig: () => ({ greeting: 'hello' }) },
  * )
  *

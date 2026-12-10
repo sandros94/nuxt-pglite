@@ -39,12 +39,12 @@ export interface LoadPGliteConfigOptions {
  *
  * @example
  * ```ts
- * import { createPGliteProvider, resolvePGliteServerConfig } from 'nuxt-pglite/core'
+ * import { createPGliteProvider, resolvePGliteConfig } from 'nuxt-pglite/core'
  * import { loadPGliteConfig } from 'nuxt-pglite/testing'
  *
  * const config = await loadPGliteConfig('server/pglite.config')
  * const pglite = createPGliteProvider(
- *   resolvePGliteServerConfig(config, { options: { dataDir: 'memory://' } }),
+ *   resolvePGliteConfig(config, { options: { dataDir: 'memory://' } }),
  * )
  * const pg = await pglite.use()
  * ```

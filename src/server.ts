@@ -21,7 +21,7 @@ import type { PGlite } from '@electric-sql/pglite'
 import { configId } from './config'
 import type { ConfigFiles } from './config'
 import { importServerConfig } from './runtime/config/load'
-import { createHookContext, resolvePGliteServerConfig } from './runtime/core/config'
+import { createHookContext, resolvePGliteConfig } from './runtime/core/config'
 import type {
   PGliteHookContext,
   PGliteRuntimeConfig,
@@ -99,14 +99,14 @@ export async function setupServer(
     filename: CONFIG_ID,
     getContents: () =>
       [
-        `import { resolvePGliteServerConfig } from ${JSON.stringify(corePath)}`,
+        `import { resolvePGliteConfig } from ${JSON.stringify(corePath)}`,
         configPath
           ? `import userConfig from ${JSON.stringify(configId(configPath, 'server'))}`
           : `const userConfig = undefined`,
         `export const socketDataDir = ${JSON.stringify(socket?.dataDir)}`,
         `export const eager = ${String(options.eager)}`,
         `export const devSecret = ${JSON.stringify(devSecret)}`,
-        `export default resolvePGliteServerConfig(userConfig, ${JSON.stringify({ options: instanceOptions, dev: nuxt.options.dev })})`,
+        `export default resolvePGliteConfig(userConfig, ${JSON.stringify({ options: instanceOptions, dev: nuxt.options.dev })})`,
       ].join('\n'),
   })
   addServerImports([{ name: 'usePGlite', from: resolver.resolve('./runtime/server') }])
@@ -181,7 +181,7 @@ async function startSocket(
     alias: nuxt.options.alias,
     moduleCache: false,
   })
-  const config = resolvePGliteServerConfig(
+  const config = resolvePGliteConfig(
     configPath ? await importServerConfig(configPath, jiti) : undefined,
     { options: instanceOptions, dev: nuxt.options.dev },
   )

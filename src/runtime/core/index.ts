@@ -7,7 +7,7 @@ export {
   definePGliteServerConfig,
   resolveEnvConfig,
   resolvePGliteAppConfig,
-  resolvePGliteServerConfig,
+  resolvePGliteConfig,
 } from './config'
 export type {
   EnvOverrides,
@@ -25,7 +25,7 @@ export type {
   PGliteServerActionContext,
   PGliteServerConfig,
   ResolvePGliteAppConfigOptions,
-  ResolvePGliteServerConfigOptions,
+  ResolvePGliteConfigOptions,
   ResolvedPGliteAppConfig,
   ResolvedPGliteAppConfigOf,
   ResolvedPGliteServerConfig,

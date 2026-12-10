@@ -8,7 +8,7 @@ import {
   definePGliteServerConfig,
   resolveEnvConfig,
   resolvePGliteAppConfig,
-  resolvePGliteServerConfig,
+  resolvePGliteConfig,
 } from '../../../src/runtime/core'
 import type {
   PGliteAppConfig,
@@ -150,7 +150,7 @@ describe('resolveEnvConfig', () => {
   })
 })
 
-describe('resolvePGliteServerConfig', () => {
+describe('resolvePGliteConfig', () => {
   const config = definePGliteServerConfig({
     extensions: { live },
     init,
@@ -161,8 +161,8 @@ describe('resolvePGliteServerConfig', () => {
   it('puts the plain options under the config, with the override `dev` selects', () => {
     const options = { dataDir: '.data/pglite', relaxedDurability: true }
 
-    const development = resolvePGliteServerConfig(config, { options, dev: true })
-    const production = resolvePGliteServerConfig(config, { options, dev: false })
+    const development = resolvePGliteConfig(config, { options, dev: true })
+    const production = resolvePGliteConfig(config, { options, dev: false })
 
     expect(development).toEqual({ ...options, extensions: { live }, init: seed })
     expect(production).toEqual({ ...options, extensions: { live }, init, dispose: seed })
@@ -171,7 +171,7 @@ describe('resolvePGliteServerConfig', () => {
   })
 
   it('applies no override without `dev`', () => {
-    expect(resolvePGliteServerConfig(config)).toEqual({ extensions: { live }, init })
+    expect(resolvePGliteConfig(config)).toEqual({ extensions: { live }, init })
   })
 
   it("replaces `extensions` with the override's, which may load more", () => {
@@ -180,12 +180,12 @@ describe('resolvePGliteServerConfig', () => {
       $development: { extensions: { citext, live } },
     })
 
-    expect(resolvePGliteServerConfig(extended, { dev: true }).extensions).toEqual({ citext, live })
-    expect(resolvePGliteServerConfig(extended, { dev: false }).extensions).toEqual({ citext })
+    expect(resolvePGliteConfig(extended, { dev: true }).extensions).toEqual({ citext, live })
+    expect(resolvePGliteConfig(extended, { dev: false }).extensions).toEqual({ citext })
   })
 
   it('resolves no config at all to the options', () => {
-    expect(resolvePGliteServerConfig(undefined, { options: { dataDir: 'memory://' } })).toEqual({
+    expect(resolvePGliteConfig(undefined, { options: { dataDir: 'memory://' } })).toEqual({
       dataDir: 'memory://',
     })
   })

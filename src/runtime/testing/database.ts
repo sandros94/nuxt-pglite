@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 
 import type { Extensions, PGlite } from '@electric-sql/pglite'
 
-import { createHookContext, resolvePGliteServerConfig } from '../core/config'
+import { createHookContext, resolvePGliteConfig } from '../core/config'
 import type {
   PGliteHookContext,
   PGliteInstanceFor,
@@ -206,7 +206,7 @@ export async function createTestDatabase(options: TestDatabaseOptions = {}): Pro
    * Drops a custom `fs`: it takes the place of `dataDir`, so the test database
    * would write to the app's data.
    */
-  const { fs: _fs, ...rest } = resolvePGliteServerConfig(loaded, { options: options.options })
+  const { fs: _fs, ...rest } = resolvePGliteConfig(loaded, { options: options.options })
   const path = toHostDataDir(dataDir)
   const config: ResolvedPGliteServerConfig = {
     ...rest,

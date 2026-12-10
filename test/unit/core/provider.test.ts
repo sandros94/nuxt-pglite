@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 import {
   createPGliteProvider,
   definePGliteServerConfig,
-  resolvePGliteServerConfig,
+  resolvePGliteConfig,
 } from '../../../src/runtime/core'
 import type { PGliteRuntimeConfig } from '../../../src/runtime/core'
 
@@ -155,7 +155,7 @@ describe('createPGliteProvider with a config', () => {
       },
     })
     const provider = createPGliteProvider(
-      resolvePGliteServerConfig(config, { options: { dataDir: 'memory://' } }),
+      resolvePGliteConfig(config, { options: { dataDir: 'memory://' } }),
     )
 
     const pg = await provider.use()

@@ -147,7 +147,7 @@ export interface PGliteEnv {
 /**
  * The PGlite options that are plain values, such as `dataDir`. In a Nuxt app
  * you set them in `nuxt.config`, as `pglite.server.options`. Outside Nuxt you
- * pass them to `resolvePGliteServerConfig()`. Every other option holds
+ * pass them to `resolvePGliteConfig()`. Every other option holds
  * something to import, and goes in the server's `pglite.config.ts`.
  */
 export type SerializablePGliteOptions = Pick<
@@ -171,7 +171,7 @@ export type SerializablePGliteWorkerOptions = Pick<
  * `init`, `dispose` and `devtoolsActions`. `createPGliteProvider()` takes it.
  * In a Nuxt app the module builds it from `pglite.server.options` and the
  * server's `pglite.config.ts`. Outside Nuxt, write it as one object, or build
- * it with `resolvePGliteServerConfig()`.
+ * it with `resolvePGliteConfig()`.
  */
 export interface ResolvedPGliteServerConfig<E extends Extensions = {}> extends PGliteOptions<E> {
   /**
@@ -454,7 +454,7 @@ export type PGliteAppConfig<E extends Extensions = {}, C extends Extensions = {}
  * import {
  *   createPGliteProvider,
  *   definePGliteServerConfig,
- *   resolvePGliteServerConfig,
+ *   resolvePGliteConfig,
  * } from 'nuxt-pglite/core'
  *
  * const config = definePGliteServerConfig({
@@ -462,7 +462,7 @@ export type PGliteAppConfig<E extends Extensions = {}, C extends Extensions = {}
  * })
  *
  * export const pglite = createPGliteProvider(
- *   resolvePGliteServerConfig(config, { options: { dataDir: '.data/pglite' } }),
+ *   resolvePGliteConfig(config, { options: { dataDir: '.data/pglite' } }),
  * )
  * ```
  */
@@ -501,7 +501,7 @@ export function definePGliteAppConfig<E extends Extensions = {}, C extends Exten
 }
 
 /**
- * The type {@link resolvePGliteServerConfig} returns for what a config file
+ * The type {@link resolvePGliteConfig} returns for what a config file
  * exports.
  */
 export type ResolvedPGliteServerConfigOf<C> = C extends { extensions?: infer E extends Extensions }
@@ -565,8 +565,8 @@ export function resolveEnvConfig<C extends object>(
   return resolved
 }
 
-/** Options of `resolvePGliteServerConfig()`. */
-export interface ResolvePGliteServerConfigOptions extends Partial<PGliteEnv> {
+/** Options of `resolvePGliteConfig()`. */
+export interface ResolvePGliteConfigOptions extends Partial<PGliteEnv> {
   /** The plain PGlite options, such as `dataDir`. The config's own keys win. */
   options?: SerializablePGliteOptions
 }
@@ -579,19 +579,19 @@ export interface ResolvePGliteServerConfigOptions extends Partial<PGliteEnv> {
  *
  * @example
  * ```ts
- * import { createPGliteProvider, resolvePGliteServerConfig } from 'nuxt-pglite/core'
+ * import { createPGliteProvider, resolvePGliteConfig } from 'nuxt-pglite/core'
  *
  * import config from './server/pglite.config'
  *
  * const pglite = createPGliteProvider(
- *   resolvePGliteServerConfig(config, { options: { dataDir: '.data/pglite' }, dev: true }),
+ *   resolvePGliteConfig(config, { options: { dataDir: '.data/pglite' }, dev: true }),
  * )
  * const pg = await pglite.use()
  * ```
  */
-export function resolvePGliteServerConfig<E extends Extensions = {}>(
+export function resolvePGliteConfig<E extends Extensions = {}>(
   config: PGliteServerConfig<E> | undefined,
-  { options, dev }: ResolvePGliteServerConfigOptions = {},
+  { options, dev }: ResolvePGliteConfigOptions = {},
 ): ResolvedPGliteServerConfig<E> {
   const own = resolveEnvConfig<ServerConfigKeys<E>>(
     config ?? {},

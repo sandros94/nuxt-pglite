@@ -8,7 +8,7 @@ import type { NitroModule } from 'nitro/types'
  * jiti, and in the monorepo the stub's exports point at `.js` files that exist
  * only as `.ts`. A published install can use the package paths.
  */
-import { createPGliteProvider, resolvePGliteServerConfig } from '../../../src/runtime/core'
+import { createPGliteProvider, resolvePGliteConfig } from '../../../src/runtime/core'
 import { createPGliteSocketServer } from '../../../src/runtime/socket'
 
 import config from '../server/pglite.config'
@@ -28,7 +28,7 @@ export default {
     // PGlite creates `dataDir` itself, but not its parents.
     await mkdir(dirname(dataDir), { recursive: true })
     const pglite = createPGliteProvider(
-      resolvePGliteServerConfig(config, { options: { dataDir }, dev: true }),
+      resolvePGliteConfig(config, { options: { dataDir }, dev: true }),
     )
     const server = await createPGliteSocketServer(await pglite.use(), { port: 5457 }).listen()
     process.env.DATABASE_URL ||= server.url
