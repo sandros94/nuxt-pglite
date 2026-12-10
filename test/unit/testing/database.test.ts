@@ -4,19 +4,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { MemoryFS } from '@electric-sql/pglite'
-import type { PGlite } from '@electric-sql/pglite'
+import { MemoryFS, PGlite } from '@electric-sql/pglite'
 import { citext } from '@electric-sql/pglite/contrib/citext'
 import { Client } from 'pg'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 
-import { definePGliteConfig } from '../../../src/runtime/core/config'
+import { definePGliteServerConfig } from '../../../src/runtime/core/config'
 import { createTestDatabase, loadPGliteConfig } from '../../../src/runtime/testing'
 import type { TestDatabase } from '../../../src/runtime/testing'
+import { loadNuxtTestOptions } from '../../../src/runtime/testing/nuxt'
 import { definePGliteGlobalSetup } from '../../../src/runtime/testing/vitest'
 
-const config = definePGliteConfig({
+const config = definePGliteServerConfig({
   extensions: { citext },
   init: async (pg) => {
     await pg.exec('CREATE EXTENSION IF NOT EXISTS citext')
@@ -39,7 +39,6 @@ async function queryOver(url: string, sql: string): Promise<unknown[]> {
   }
 }
 
-// A port nothing listens on, once this resolves.
 async function freePort(): Promise<number> {
   const server = createServer()
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -51,10 +50,23 @@ async function freePort(): Promise<number> {
   return address.port
 }
 
-// An app's root other than the working directory, with `server/pglite.config.ts`.
+/** Stands in for the instance where a test is about what reaches PGlite, not about what PGlite does with it. */
+function standInForPGlite() {
+  const exec = vi.fn<(sql: string) => Promise<void>>(async () => {})
+  const close = vi.fn<() => Promise<void>>(async () => {})
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hooks under test call `exec` alone, and the test database `close()`
+  const pg = { exec, close } as object as PGlite
+  const create = vi.spyOn(PGlite, 'create').mockResolvedValue(pg)
+
+  return { create, exec, close }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 const fixture = fileURLToPath(new URL('../../fixtures/testing', import.meta.url))
 
-// None of these is set by the suite's environment; each test starts without them.
 const VARIABLES = ['DATABASE_URL', 'NETLIFY_DB_URL', 'NETLIFY_DB_DRIVER']
 
 describe('createTestDatabase', () => {
@@ -88,21 +100,6 @@ describe('createTestDatabase', () => {
     expect(db.pg.closed).toBe(true)
   })
 
-  it('creates the missing parents of a `dataDir` on disk', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'nuxt-pglite-testing-'))
-    try {
-      const db = await createTestDatabase({ config, dataDir: join(directory, 'a', 'b', 'pglite') })
-      try {
-        await db.pg.query("INSERT INTO items VALUES ('on disk')")
-        expect(await names(db)).toEqual(['on disk'])
-      } finally {
-        await db.close()
-      }
-    } finally {
-      await rm(directory, { recursive: true, force: true })
-    }
-  })
-
   it('resolves a relative `dataDir` against `rootDir`, its parents created', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'nuxt-pglite-testing-'))
     try {
@@ -119,17 +116,7 @@ describe('createTestDatabase', () => {
     }
   })
 
-  it('resolves a relative `config` against `rootDir`', async () => {
-    const db = await createTestDatabase({ config: 'server/pglite.config', rootDir: fixture })
-    try {
-      const { rows } = await db.pg.query("SELECT to_regclass('items') IS NOT NULL AS found")
-      expect(rows).toEqual([{ found: true }])
-    } finally {
-      await db.close()
-    }
-  })
-
-  it('forks isolated copies of the current state, without running init again', async () => {
+  it('forks isolated copies without running init again, and closes with the parent those still open', async () => {
     const init = vi.fn<NonNullable<typeof config.init>>(config.init)
     const db = await createTestDatabase({ config: { ...config, init } })
     try {
@@ -146,27 +133,23 @@ describe('createTestDatabase', () => {
       expect(inFork).toEqual(['fork', 'shared'])
       expect(inParent).toEqual(['parent', 'shared'])
 
-      // Same extensions in the copy.
       const { rows } = await fork.pg.query("SELECT name FROM items WHERE name = 'FORK'")
       expect(rows).toEqual([{ name: 'fork' }])
 
       await fork.close()
       expect(fork.pg.closed).toBe(true)
       expect(db.pg.closed).toBe(false)
+
+      const stillOpen = await db.fork()
+      await db.close()
+      expect(stillOpen.pg.closed).toBe(true)
+      await expect(db.fork()).rejects.toThrow(/closed/)
     } finally {
       await db.close()
     }
   })
 
-  it('closes the forks still open with the parent, and refuses to fork once closed', async () => {
-    const db = await createTestDatabase({ config })
-    const fork = await db.fork()
-    await db.close()
-    expect(fork.pg.closed).toBe(true)
-    await expect(db.fork()).rejects.toThrow(/closed/)
-  })
-
-  it('serves the instance over the socket and exports DATABASE_URL while open', async () => {
+  it('serves the instance over the socket, exports DATABASE_URL while open, and forks once a transaction open there ends', async () => {
     const db = await createTestDatabase({ config, socket: true })
     try {
       expect(db.url).toMatch(/^postgres(ql)?:\/\/.+@127\.0\.0\.1:\d+\//)
@@ -179,41 +162,35 @@ describe('createTestDatabase', () => {
         { name: 'over the wire' },
       ])
 
-      // A fork gets its own socket on another port, and exports nothing.
       const fork = await db.fork()
       expect(fork.url).toBeDefined()
       expect(fork.url).not.toBe(db.url)
       expect(fork.env).toEqual({ DATABASE_URL: fork.url })
       expect(process.env.DATABASE_URL).toBe(db.url)
       expect(await queryOver(fork.url!, 'SELECT count(*)::int AS n FROM items')).toEqual([{ n: 1 }])
+
+      const client = new Client({ connectionString: db.url })
+      await client.connect()
+      try {
+        await client.query('BEGIN')
+        await client.query("INSERT INTO items VALUES ('committed')")
+
+        let forked = false
+        const forking = db.fork({ socket: false }).finally(() => {
+          forked = true
+        })
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(forked).toBe(false)
+
+        await client.query('COMMIT')
+        expect(await names(await forking)).toEqual(['committed', 'over the wire'])
+      } finally {
+        await client.end()
+      }
     } finally {
       await db.close()
     }
     expect(process.env.DATABASE_URL).toBeUndefined()
-  })
-
-  it('forks once a transaction open over the socket ends, with its writes', async () => {
-    const db = await createTestDatabase({ config, socket: true })
-    const client = new Client({ connectionString: db.url })
-    await client.connect()
-    try {
-      await client.query('BEGIN')
-      await client.query("INSERT INTO items VALUES ('committed')")
-
-      let forked = false
-      const forking = db.fork({ socket: false }).finally(() => {
-        forked = true
-      })
-      await new Promise((resolve) => setTimeout(resolve, 50))
-      expect(forked).toBe(false)
-
-      await client.query('COMMIT')
-      const fork = await forking
-      expect(await names(fork)).toEqual(['committed'])
-    } finally {
-      await client.end()
-      await db.close()
-    }
   })
 
   it('leaves a variable that is already set alone, with a warning', async () => {
@@ -273,7 +250,6 @@ describe('createTestDatabase', () => {
       }),
     ).rejects.toThrow('no url')
     expect(created.mock.calls[0]?.[0]).toMatchObject({ closed: true })
-    // The port is free again.
     const server = createServer()
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
@@ -283,29 +259,18 @@ describe('createTestDatabase', () => {
   })
 
   it("does not use the config's `fs`, which holds the app's data", async () => {
-    const fs = new MemoryFS()
-    const db = await createTestDatabase({ config: { fs } })
-    try {
-      expect(db.pg.fs).not.toBe(fs)
-    } finally {
-      await db.close()
-    }
+    const { create } = standInForPGlite()
+
+    await createTestDatabase({ config: { fs: new MemoryFS() } })
+
+    expect(create.mock.calls).toEqual([[{ dataDir: 'memory://' }]])
   })
 
-  it('exports nothing with exportEnv: false', async () => {
-    const db = await createTestDatabase({ socket: true, exportEnv: false })
-    try {
-      expect(db.env).toEqual({ DATABASE_URL: db.url })
-      expect(process.env.DATABASE_URL).toBeUndefined()
-    } finally {
-      await db.close()
-    }
-  })
-
-  it('leaves a variable that is already set alone without a warning with exportEnv: false', async () => {
+  it('exports nothing with `exportEnv: false`, so it warns of no variable already set', async () => {
     vi.stubEnv('DATABASE_URL', 'postgres://elsewhere/db')
     const db = await createTestDatabase({ socket: true, exportEnv: false })
     try {
+      expect(db.env).toEqual({ DATABASE_URL: db.url })
       expect(process.env.DATABASE_URL).toBe('postgres://elsewhere/db')
       expect(warn).not.toHaveBeenCalled()
     } finally {
@@ -314,18 +279,62 @@ describe('createTestDatabase', () => {
   })
 
   it('closes the instance when init fails', async () => {
-    const created = vi.fn<(pg: PGlite) => void>()
+    const { close } = standInForPGlite()
+    const init = vi.fn<() => void>(() => {
+      throw new Error('seed failed')
+    })
+
+    await expect(createTestDatabase({ config: { init } })).rejects.toThrow('seed failed')
+
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('hands the hooks the `runtimeConfig` it is given', async () => {
+    standInForPGlite()
+    const seen: unknown[] = []
+    const db = await createTestDatabase({
+      config: {
+        init: (_pg, { runtimeConfig }) => seen.push(runtimeConfig),
+        dispose: (_pg, { runtimeConfig }) => seen.push(runtimeConfig),
+      },
+      runtimeConfig: { seed: 'demo' },
+    })
+    await db.close()
+    expect(seen).toEqual([{ seed: 'demo' }, { seed: 'demo' }])
+  })
+
+  it('fails a hook that reads `runtimeConfig` when none is given', async () => {
+    standInForPGlite()
+
     await expect(
       createTestDatabase({
-        config: {
-          init: (pg) => {
-            created(pg)
-            throw new Error('seed failed')
-          },
-        },
+        config: { init: (_pg, { runtimeConfig }) => runtimeConfig },
       }),
-    ).rejects.toThrow('seed failed')
-    expect(created.mock.calls[0]?.[0]).toMatchObject({ closed: true })
+    ).rejects.toThrow(/A hook read `runtimeConfig`/)
+  })
+
+  it('applies neither override', async () => {
+    const overrides = definePGliteServerConfig({
+      init: (pg) => pg.exec('CREATE TABLE base (id int)'),
+      $development: { init: (pg) => pg.exec('CREATE TABLE development (id int)') },
+      $production: { init: (pg) => pg.exec('CREATE TABLE production (id int)') },
+    })
+
+    const { exec } = standInForPGlite()
+
+    await createTestDatabase({ config: overrides })
+
+    expect(exec.mock.calls).toEqual([['CREATE TABLE base (id int)']])
+  })
+
+  it('creates the instance with the plain `options`, but for their `dataDir`', async () => {
+    const appData = join(fixture, '.data/never-created')
+    const { create } = standInForPGlite()
+
+    await createTestDatabase({ options: { dataDir: appData, database: 'template1' } })
+
+    expect(create.mock.calls).toEqual([[{ dataDir: 'memory://', database: 'template1' }]])
+    await expect(stat(appData)).rejects.toThrow(/ENOENT/)
   })
 })
 
@@ -340,40 +349,52 @@ describe('loadPGliteConfig', () => {
     await rm(directory, { recursive: true, force: true })
   })
 
-  it('loads a file written with the global helper, $test applied, extension optional', async () => {
+  it('loads a file written without importing the helper, overrides included, extension optional', async () => {
     await writeFile(
       join(directory, 'pglite.config.ts'),
       [
         'export default definePGliteServerConfig({',
-        "  init: (pg: { exec(sql: string): Promise<unknown> }) => pg.exec('CREATE TABLE dev (id int)'),",
+        "  init: (pg: { exec(sql: string): Promise<unknown> }) => pg.exec('CREATE TABLE base (id int)'),",
         "  $development: { init: () => { throw new Error('not in tests') } },",
-        "  $test: { init: (pg: { exec(sql: string): Promise<unknown> }) => pg.exec('CREATE TABLE test (id int)') },",
         '})',
       ].join('\n'),
     )
 
-    const loaded = await loadPGliteConfig(join(directory, 'pglite.config'))
-    expect(loaded).not.toHaveProperty('$test')
-    expect('definePGliteServerConfig' in globalThis).toBe(false)
+    const exec = vi.fn<(sql: string) => Promise<void>>(async () => {})
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hooks of this file call `exec` alone
+    const pg = { exec } as object as PGlite
 
-    const db = await createTestDatabase({ config: join(directory, 'pglite.config.ts') })
-    try {
-      const { rows } = await db.pg.query(
-        "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
-      )
-      expect(rows).toEqual([{ tablename: 'test' }])
-    } finally {
-      await db.close()
-    }
+    const loaded = await loadPGliteConfig(join(directory, 'pglite.config'))
+    const withExtension = await loadPGliteConfig(join(directory, 'pglite.config.ts'))
+    await Promise.all([loaded.init?.(pg, null!), withExtension.init?.(pg, null!)])
+
+    expect(loaded).toHaveProperty('$development.init')
+    expect('definePGliteServerConfig' in globalThis).toBe(false)
+    expect(exec.mock.calls).toEqual([
+      ['CREATE TABLE base (id int)'],
+      ['CREATE TABLE base (id int)'],
+    ])
   })
 
   it('reads the file again on every load', async () => {
     const path = join(directory, 'pglite.config.ts')
-    await writeFile(path, "export default definePGliteServerConfig({ dataDir: 'first' })")
-    expect(await loadPGliteConfig(path)).toMatchObject({ dataDir: 'first' })
 
-    await writeFile(path, "export default definePGliteServerConfig({ dataDir: 'second' })")
-    expect(await loadPGliteConfig(path)).toMatchObject({ dataDir: 'second' })
+    await writeFile(path, "export default definePGliteServerConfig({ init: () => 'first' })")
+    const first = await loadPGliteConfig(path)
+    await writeFile(path, "export default definePGliteServerConfig({ init: () => 'second' })")
+    const second = await loadPGliteConfig(path)
+
+    expect([first.init?.(null!, null!), second.init?.(null!, null!)]).toEqual(['first', 'second'])
+  })
+
+  it('loads a file that awaits at its top level', async () => {
+    const path = join(directory, 'pglite.config.ts')
+    await writeFile(
+      path,
+      "const answer = await Promise.resolve('awaited')\nexport default definePGliteServerConfig({ init: () => answer })",
+    )
+
+    expect((await loadPGliteConfig(path)).init?.(null!, null!)).toBe('awaited')
   })
 
   it('resolves the imports through `alias`, which the file needs outside Nuxt', async () => {
@@ -395,27 +416,76 @@ describe('loadPGliteConfig', () => {
 
     await expect(loadPGliteConfig(path)).rejects.toThrow(/#shared\/schema/)
 
-    const db = await createTestDatabase({
-      config: path,
-      alias: { '#shared': join(directory, 'shared') },
+    const { exec } = standInForPGlite()
+
+    await createTestDatabase({ config: path, alias: { '#shared': join(directory, 'shared') } })
+
+    expect(exec.mock.calls).toEqual([['CREATE TABLE aliased (id int)']])
+  })
+
+  it('resolves a relative path against `rootDir`', async () => {
+    await writeFile(join(directory, 'pglite.config.ts'), 'export default {}')
+
+    expect(await loadPGliteConfig('pglite.config', { rootDir: directory })).toEqual({})
+  })
+
+  it('refuses a file it cannot read key by key, a plain value and a missing file', async () => {
+    const path = join(directory, 'pglite.config.ts')
+
+    await writeFile(path, 'const config = {}\nexport default definePGliteServerConfig(config)')
+    await expect(loadPGliteConfig(path)).rejects.toThrow(
+      /pglite\.config\.ts:2:41: .*object literal/,
+    )
+
+    await writeFile(path, "export default definePGliteServerConfig({ dataDir: 'memory://' })")
+    await expect(loadPGliteConfig(path)).rejects.toThrow(
+      /`dataDir` is a plain value.*pass it in `options` where the instance is created\.$/,
+    )
+
+    await expect(loadPGliteConfig(join(directory, 'missing'))).rejects.toThrow(/No PGlite config/)
+  })
+})
+
+describe('loadNuxtTestOptions', () => {
+  it('returns what `nuxt.config` implies, from the directories Nuxt resolved', async () => {
+    const options = await loadNuxtTestOptions({ rootDir: fixture })
+
+    expect(options).toMatchObject({
+      config: join(fixture, 'backend/pglite.config.ts'),
+      options: {},
+      runtimeConfig: { seed: 'from nuxt.config' },
+      alias: { '~~': `${fixture}/` },
+      rootDir: fixture,
     })
+  })
+
+  it("returns the aliases of the module's own entries, which a config file may import", async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'nuxt-pglite-testing-'))
+    const path = join(directory, 'pglite.config.ts')
+    await writeFile(
+      path,
+      `import { resolveEnvConfig } from '#pglite/core'
+       import { applyMigrations } from '#pglite/migrations'
+       export default definePGliteServerConfig({ init: () => [resolveEnvConfig.name, applyMigrations.name] })`,
+    )
+
     try {
-      const { rows } = await db.pg.query("SELECT to_regclass('aliased') IS NOT NULL AS found")
-      expect(rows).toEqual([{ found: true }])
+      const { alias } = await loadNuxtTestOptions({ rootDir: fixture })
+      const loaded = await loadPGliteConfig(path, { alias })
+
+      // @ts-expect-error -- the hook of this file takes no argument
+      expect(loaded.init?.()).toEqual(['resolveEnvConfig', 'applyMigrations'])
     } finally {
-      await db.close()
+      await rm(directory, { recursive: true, force: true })
     }
   })
 
-  it('refuses a client config, and a missing file', async () => {
-    await writeFile(
-      join(directory, 'client.config.mjs'),
-      'export default definePGliteClientConfig({})',
-    )
-    await expect(loadPGliteConfig(join(directory, 'client.config.mjs'))).rejects.toThrow(
-      /definePGliteServerConfig/,
-    )
-    await expect(loadPGliteConfig(join(directory, 'missing'))).rejects.toThrow(/No PGlite config/)
+  it('returns options `createTestDatabase()` takes as they are', async () => {
+    const { exec } = standInForPGlite()
+
+    await createTestDatabase(await loadNuxtTestOptions({ rootDir: fixture }))
+
+    expect(exec.mock.calls).toEqual([[expect.stringMatching(/^CREATE TABLE IF NOT EXISTS items /)]])
   })
 })
 
@@ -424,34 +494,23 @@ describe('definePGliteGlobalSetup', () => {
     vi.unstubAllEnvs()
   })
 
-  it('serves a database for the run, provides it and tears it down', async () => {
+  it("serves a database for the run from a `config` relative to the project's root, provides it and tears it down", async () => {
     vi.stubEnv('DATABASE_URL', undefined)
     const provide = vi.fn<(key: string, value: { url: string }) => void>()
-    const setup = definePGliteGlobalSetup({ config })
-
-    const teardown = await setup({ provide, config: { root: process.cwd() } })
-    const [[key, value] = []] = provide.mock.calls
-    expect(key).toBe('pglite')
-    expect(value).toEqual({ url: process.env.DATABASE_URL, env: { DATABASE_URL: value?.url } })
-    expect(await queryOver(value!.url, 'SELECT count(*)::int AS n FROM items')).toEqual([{ n: 0 }])
-
-    await teardown()
-    expect(process.env.DATABASE_URL).toBeUndefined()
-  })
-
-  it("resolves a relative `config` against the project's root", async () => {
-    vi.stubEnv('DATABASE_URL', undefined)
-    const provide = vi.fn<(key: string, value: { url: string }) => void>()
-    const setup = definePGliteGlobalSetup({ config: 'server/pglite.config' })
+    const setup = definePGliteGlobalSetup({ config: 'backend/pglite.config' })
 
     const teardown = await setup({ provide, config: { root: fixture } })
+    const [[key, value] = []] = provide.mock.calls
     try {
-      const [[, value] = []] = provide.mock.calls
-      expect(
-        await queryOver(value!.url, "SELECT to_regclass('items') IS NOT NULL AS found"),
-      ).toEqual([{ found: true }])
+      expect(key).toBe('pglite')
+      expect(value).toEqual({ url: process.env.DATABASE_URL, env: { DATABASE_URL: value?.url } })
+      expect(await queryOver(value!.url, 'SELECT count(*)::int AS n FROM items')).toEqual([
+        { n: 0 },
+      ])
     } finally {
       await teardown()
     }
+
+    expect(process.env.DATABASE_URL).toBeUndefined()
   })
 })

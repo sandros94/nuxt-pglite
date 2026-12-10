@@ -8,5 +8,8 @@
     "nitro": "catalog:",
     "nuxt": "catalog:",
     "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@nuxt/devtools": "catalog:"
   }
 }

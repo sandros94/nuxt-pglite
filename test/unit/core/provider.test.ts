@@ -1,8 +1,17 @@
-import { PGlite } from '@electric-sql/pglite'
-import { live } from '@electric-sql/pglite/live'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { access, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { createPGliteProvider, definePGliteConfig } from '../../../src/runtime/core'
+import { MemoryFS, PGlite } from '@electric-sql/pglite'
+import { live } from '@electric-sql/pglite/live'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+
+import {
+  createPGliteProvider,
+  definePGliteServerConfig,
+  resolvePGliteServerConfig,
+} from '../../../src/runtime/core'
+import type { PGliteRuntimeConfig } from '../../../src/runtime/core'
 
 interface Fake {
   closed: boolean
@@ -115,13 +124,27 @@ describe('createPGliteProvider with { create, init }', () => {
     expect((await creating).closed).toBe(true)
     expect(provider.instance).toBeUndefined()
   })
+
+  it('close() waits for the creation that replaces an instance closed behind its back', async () => {
+    const dispose = vi.fn<(pg: Fake) => void>()
+    const provider = createPGliteProvider({ create: async () => fakeInstance(), dispose })
+
+    const first = await provider.use()
+    await first.close()
+    const creating = provider.use()
+    await provider.close()
+
+    const second = await creating
+    expect(second.closed).toBe(true)
+    expect(dispose).toHaveBeenCalledExactlyOnceWith(second)
+    expect(provider.instance).toBeUndefined()
+  })
 })
 
-describe('createPGliteProvider with { create, init }', () => {
+describe('createPGliteProvider with a config', () => {
   it('creates a PGlite instance typed with the configured extensions', async () => {
     let disposed = false
-    const config = definePGliteConfig({
-      dataDir: 'memory://',
+    const config = definePGliteServerConfig({
       extensions: { live },
       init: async (pg) => {
         expectTypeOf(pg).toHaveProperty('live')
@@ -131,7 +154,9 @@ describe('createPGliteProvider with { create, init }', () => {
         disposed = !pg.closed
       },
     })
-    const provider = createPGliteProvider(config)
+    const provider = createPGliteProvider(
+      resolvePGliteServerConfig(config, { options: { dataDir: 'memory://' } }),
+    )
 
     const pg = await provider.use()
     expectTypeOf(pg).toHaveProperty('live')
@@ -141,6 +166,75 @@ describe('createPGliteProvider with { create, init }', () => {
     await provider.close()
     expect(disposed).toBe(true)
     expect(pg.closed).toBe(true)
+  })
+
+  describe('with a `dataDir` on disk', () => {
+    let directory: string
+
+    beforeEach(async () => {
+      directory = await mkdtemp(join(tmpdir(), 'nuxt-pglite-provider-'))
+    })
+
+    afterEach(async () => {
+      await rm(directory, { recursive: true, force: true })
+    })
+
+    it('creates the missing parents of a `file://` one, where PGlite opens it', async () => {
+      const provider = createPGliteProvider({
+        dataDir: `file://${join(directory, 'missing', 'nested', 'pglite')}`,
+      })
+
+      const pg = await provider.use()
+
+      expect((await pg.query('SELECT 1 AS one')).rows).toEqual([{ one: 1 }])
+      await provider.close()
+    })
+
+    it('leaves the disk alone when a custom `fs` takes the place of `dataDir`', async () => {
+      const provider = createPGliteProvider({
+        dataDir: join(directory, 'unused', 'pglite'),
+        fs: new MemoryFS(),
+      })
+
+      await provider.use()
+
+      await expect(access(join(directory, 'unused'))).rejects.toThrow(/ENOENT/)
+      await provider.close()
+    })
+  })
+})
+
+describe('createPGliteProvider hook context', () => {
+  it('hands init and dispose the runtime config as it is when each runs', async () => {
+    const seen: unknown[] = []
+    let stage = 'starting'
+    const provider = createPGliteProvider(
+      {
+        dataDir: 'memory://',
+        init: (_pg, { runtimeConfig }) => {
+          seen.push(runtimeConfig)
+        },
+        dispose: (_pg, { runtimeConfig }) => {
+          seen.push(runtimeConfig)
+        },
+      },
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- typed as a Nuxt app's here, where the module's own types are in reach
+      { runtimeConfig: () => ({ stage }) as object as PGliteRuntimeConfig },
+    )
+
+    await provider.use()
+    stage = 'stopping'
+    await provider.close()
+    expect(seen).toEqual([{ stage: 'starting' }, { stage: 'stopping' }])
+  })
+
+  it('fails a hook that reads a runtime config nothing provides', async () => {
+    const provider = createPGliteProvider({
+      dataDir: 'memory://',
+      init: (_pg, { runtimeConfig }) => runtimeConfig,
+    })
+
+    await expect(provider.use()).rejects.toThrow(/A hook read `runtimeConfig`/)
   })
 })
 
@@ -166,6 +260,36 @@ describe('createPGliteProvider edge cases', () => {
     })
 
     await expect(provider.use()).rejects.toThrow('still initialising')
+  })
+
+  it('fails fast when close() is called from init() through an init scope', async () => {
+    let active = false
+    const provider = createPGliteProvider({
+      create: async () => fakeInstance(),
+      init: async () => {
+        await provider.close()
+      },
+      initScope: {
+        run: async <R>(fn: () => Promise<R>) => {
+          active = true
+          try {
+            return await fn()
+          } finally {
+            active = false
+          }
+        },
+        active: () => active,
+      },
+    })
+
+    const using = Promise.race([
+      provider.use(),
+      new Promise((_resolve, reject) => setTimeout(() => reject(new Error('never settled')), 200)),
+    ])
+
+    await expect(using).rejects.toThrow(
+      '[nuxt-pglite] The instance is still initialising: inside init(), throw to have it closed instead of calling close().',
+    )
   })
 
   it('closes the instance even when dispose throws', async () => {
@@ -195,5 +319,37 @@ describe('createPGliteProvider edge cases', () => {
 
     expect(second).not.toBe(first)
     expect(second.closed).toBe(false)
+  })
+
+  it('creates a new instance for a use() that waited on a close whose dispose throws', async () => {
+    const provider = createPGliteProvider({
+      create: async () => fakeInstance(),
+      dispose: async () => {
+        throw new Error('dispose failed')
+      },
+    })
+    const first = await provider.use()
+
+    const closing = provider.close()
+    const second = provider.use()
+
+    await expect(closing).rejects.toThrow('dispose failed')
+    expect(await second).not.toBe(first)
+  })
+
+  it('rejects with the error of init when closing the instance fails too', async () => {
+    const provider = createPGliteProvider({
+      create: async () => ({
+        closed: false,
+        close: async () => {
+          throw new Error('close failed')
+        },
+      }),
+      init: () => {
+        throw new Error('init failed')
+      },
+    })
+
+    await expect(provider.use()).rejects.toThrow('init failed')
   })
 })

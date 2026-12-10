@@ -1,8 +1,11 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { useLogger, useTerminal } from '@nuxt/kit'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { collectSocketActions, devtoolsState } from '../../src/dev'
-import type { PGliteSocketAction, PGliteSocketActionContext } from '../../src/types'
+import { collectSocketActions, devtoolsState, resolveKitClient } from '../../src/dev'
+import type { PGliteSocketAction } from '../../src/types'
 
 const noop = () => {}
 
@@ -18,8 +21,8 @@ function fakeSocket() {
 }
 
 const options = {
-  server: { enabled: false, config: 'server/pglite.config', options: {}, eager: false },
-  client: { enabled: false, config: 'app/pglite.config', options: {}, eager: false },
+  server: { enabled: false, options: {}, eager: false },
+  app: { enabled: false, options: {}, eager: false, worker: true },
 }
 
 describe('collectSocketActions', () => {
@@ -33,7 +36,7 @@ describe('collectSocketActions', () => {
     await actions[0]?.run({
       socketUrl: socket.server.url,
       env: socket.env,
-      startSubprocess: vi.fn<PGliteSocketActionContext['startSubprocess']>(),
+      terminals: undefined,
       terminal: useTerminal(),
       logger: useLogger('nuxt-pglite'),
     })
@@ -51,7 +54,12 @@ describe('devtoolsState', () => {
     const socketActions = collectSocketActions(socket, {
       devtoolsActions: [{ id: 'studio', label: 'Studio', description: 'Opens it', run: noop }],
     })
-    const state = devtoolsState({ options, target: 'socket', route: '/r', socket, socketActions })
+    const state = devtoolsState({
+      options,
+      target: 'socket',
+      socket,
+      socketActions,
+    })
 
     expect(state.socket).toEqual({
       url: socket.server.url,
@@ -72,10 +80,51 @@ describe('devtoolsState', () => {
     const state = devtoolsState({
       options,
       target: undefined,
-      route: '/r',
       socket: undefined,
       socketActions: [],
     })
     expect(state.socket).toBeUndefined()
   })
 })
+
+describe('resolveKitClient', () => {
+  let apps: string
+
+  beforeAll(async () => {
+    apps = await mkdtemp(join(tmpdir(), 'nuxt-pglite-kit-client-'))
+    await mkdir(join(apps, 'without/node_modules'), { recursive: true })
+    await addPackage(join(apps, 'devtools-3/node_modules/@nuxt/devtools'), { '.': './module.mjs' })
+
+    const devtools = join(apps, 'devtools-4/node_modules/@nuxt/devtools')
+    await addPackage(devtools, { '.': './module.mjs' })
+    await addPackage(join(devtools, 'node_modules/@vitejs/devtools-kit'), {
+      './client': './client.js',
+    })
+  })
+
+  afterAll(() => rm(apps, { recursive: true }))
+
+  it("finds the client next to the app's own DevTools", async () => {
+    const client = await resolveKitClient([join(apps, 'devtools-4/node_modules')])
+
+    expect(client).toBe(
+      join(
+        apps,
+        'devtools-4/node_modules/@nuxt/devtools/node_modules/@vitejs/devtools-kit/client.js',
+      ),
+    )
+  })
+
+  it.each([
+    ['an app without DevTools', 'without'],
+    ['an app on a DevTools that has no such client', 'devtools-3'],
+  ])('finds none in %s', async (_, app) => {
+    expect(await resolveKitClient([join(apps, app, 'node_modules')])).toBeUndefined()
+  })
+})
+
+async function addPackage(dir: string, exports: Record<string, string>) {
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ type: 'module', exports }))
+  await Promise.all(Object.values(exports).map((file) => writeFile(join(dir, file), '')))
+}

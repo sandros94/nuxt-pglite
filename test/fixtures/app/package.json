@@ -1,11 +1,11 @@
 {
-  "name": "client",
+  "name": "app",
   "private": true,
   "type": "module",
   "dependencies": {
     "@electric-sql/pglite": "catalog:",
     "@electric-sql/pglite-pgvector": "catalog:",
-    "dayjs": "npm:dayjs@1.11.13",
+    "dayjs": "1.11.13",
     "nitropack": "catalog:",
     "nuxt": "catalog:",
     "vue": "catalog:"

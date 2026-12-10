@@ -6,7 +6,7 @@ const distance = ref<number>()
 
 async function add() {
   const pg = await usePGlite()
-  await pg.query('INSERT INTO items (name) VALUES ($1)', [`added ${rows.value?.length ?? 0}`])
+  await pg.query(`INSERT INTO items (name) SELECT 'added ' || count(*) FROM items`)
 }
 
 onMounted(async () => {

@@ -3,17 +3,25 @@
 import { citext } from '@electric-sql/pglite/contrib/citext'
 import { vector } from '@electric-sql/pglite-pgvector'
 
-import { definePGliteConfig } from '../../../../src/runtime/core'
 import { DIMENSIONS } from '#shared/utils/dimensions'
 
-export default definePGliteConfig({
+export default definePGliteServerConfig({
   extensions: { citext, vector },
   init: async (pg) => {
     await pg.exec(`
+      -- nitro3-fixture-server-marker
       CREATE EXTENSION IF NOT EXISTS citext;
       CREATE EXTENSION IF NOT EXISTS vector;
       CREATE TABLE items (name citext, embedding vector(${DIMENSIONS}));
       INSERT INTO items VALUES ('PGlite', '[1,2,3]');
     `)
+  },
+  devtoolsActions: [
+    { id: 'server-only', label: 'nitro3-fixture-server-action-marker', run: () => {} },
+  ],
+  $development: {
+    devtoolsActions: [
+      { id: 'dev-only', label: 'nitro3-fixture-development-marker', run: () => {} },
+    ],
   },
 })

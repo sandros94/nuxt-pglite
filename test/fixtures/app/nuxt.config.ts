@@ -7,12 +7,18 @@ export default defineNuxtConfig({
 
   modules: [PGlite],
 
+  runtimeConfig: {
+    public: { itemPrefix: 'due' },
+  },
+
   pglite: {
     server: {
       enabled: false,
     },
-    client: {
+    app: {
       enabled: true,
+      // Persistent, so that a reload finds what the page wrote.
+      options: { dataDir: 'idb://nuxt-pglite-app-fixture' },
     },
   },
 })
