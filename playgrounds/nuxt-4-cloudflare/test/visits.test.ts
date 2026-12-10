@@ -16,7 +16,6 @@ describe('/api/visits', async () => {
     // which a Workers bundle is not. On Node, `cloudflare:workers` stays an
     // unresolvable import, which `useDB` probes for.
     nuxtConfig: { nitro: { preset: 'node-server' } },
-    // The database of the run, handed to the built app's process.
     env,
   })
 

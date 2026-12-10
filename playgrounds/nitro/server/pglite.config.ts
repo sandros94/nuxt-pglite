@@ -1,13 +1,11 @@
-// Relative rather than `nuxt-pglite/core`: the socket module loads this file
-// through jiti, which cannot resolve the stub's exports (they point at `.js`
-// files that exist only as `.ts` in the monorepo); bundled and vitest files can.
-import { definePGliteConfig } from '../../../src/runtime/core'
-
 /**
- * The database the development socket serves and the tests build: the
- * `visits` table, created on every new instance.
+ * Not `nuxt-pglite/core`: the socket module loads this file through jiti, and
+ * in the monorepo the stub's exports point at `.js` files that exist only as
+ * `.ts`. A published install can use the package path.
  */
-export default definePGliteConfig({
+import { definePGliteServerConfig } from '../../../src/runtime/core'
+
+export default definePGliteServerConfig({
   init: (pg) =>
     pg.exec(`
       CREATE TABLE IF NOT EXISTS visits (

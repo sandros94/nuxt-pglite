@@ -16,7 +16,6 @@ export type DB = ReturnType<typeof createDB>
 
 let db: DB | undefined
 
-/** Drizzle over one pool on `DATABASE_URL` (the socket's in `nitro dev`), created on first use. */
 export function useDB() {
   return (db ??= createDB())
 }

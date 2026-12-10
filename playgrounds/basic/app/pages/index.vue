@@ -5,7 +5,7 @@
         <NuxtLink to="/server"> Server Side </NuxtLink>
       </li>
       <li>
-        <NuxtLink to="/client"> Client Side </NuxtLink>
+        <NuxtLink to="/app"> App Side </NuxtLink>
       </li>
     </ul>
   </div>

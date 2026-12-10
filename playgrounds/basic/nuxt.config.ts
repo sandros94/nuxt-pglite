@@ -4,21 +4,27 @@ import type { PGliteSocketAction } from 'nuxt-pglite'
 
 const playground = fileURLToPath(new URL('.', import.meta.url))
 
-/** Runs a drizzle-kit command in a DevTools terminal, reaching the socket through its variables. */
 function drizzleKit(id: string, label: string, command: string): PGliteSocketAction {
   return {
     id,
     label,
-    run: ({ env, startSubprocess }) => {
-      startSubprocess(
-        {
-          command: 'pnpm',
-          args: ['exec', 'drizzle-kit', command],
-          cwd: playground,
-          env: { ...process.env, ...env },
-        },
-        { id, name: label },
+    run: async ({ env, terminals }) => {
+      if (!terminals) {
+        return `Nuxt DevTools is not running. Run "pnpm exec drizzle-kit ${command}" in a terminal instead.`
+      }
+      // DevTools keeps one terminal per id, so a new run removes the terminal of a finished one.
+      const earlier = terminals.sessions.get(id)
+      if (earlier?.status === 'running') {
+        return 'Already running, see the terminals of Nuxt DevTools.'
+      }
+      if (earlier) {
+        terminals.remove(earlier)
+      }
+      await terminals.startChildProcess(
+        { command: 'pnpm', args: ['exec', 'drizzle-kit', command], cwd: playground, env },
+        { id, title: label },
       )
+      return 'Started, see the terminals of Nuxt DevTools.'
     },
   }
 }
@@ -29,15 +35,21 @@ export default defineNuxtConfig({
 
   modules: ['nuxt-pglite'],
 
+  runtimeConfig: {
+    /**
+     * Read by `init` in `nuxt dev`. Absolute, so that it does not depend on
+     * the directory the command starts in.
+     */
+    migrationsDir: fileURLToPath(new URL('./server/database/migrations', import.meta.url)),
+  },
+
   pglite: {
-    client: {
+    app: {
       enabled: true,
+      options: { dataDir: 'idb://nuxt-pglite' },
     },
     socket: {
       port: 5455,
-      // The map form of `env`; `'DATABASE_URL'` alone is the same. A hosting
-      // provider's variables come from its preset, e.g. `provider: 'netlify'`
-      // for `NETLIFY_DB_URL` and `NETLIFY_DB_DRIVER=server`.
       env: { DATABASE_URL: (url: string) => url },
       devtoolsActions: [
         {
@@ -45,7 +57,6 @@ export default defineNuxtConfig({
           label: 'Print the socket URL',
           run: ({ socketUrl, env, logger }) => {
             logger.info(socketUrl)
-            // What a spawned CLI would receive to reach the socket.
             return { socketUrl, env }
           },
         } satisfies PGliteSocketAction,

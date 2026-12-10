@@ -11,11 +11,15 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: 'cloudflare_module',
-    // `pg` requires `pg-native` behind a lazy getter, which Rollup bundles
-    // eagerly and Workers cannot load; the getter is never read.
+    /**
+     * `pg` requires `pg-native` behind a lazy getter, which Rollup bundles
+     * eagerly and Workers cannot load. The getter is never read.
+     */
     alias: { 'pg-native': 'unenv/mock/empty' },
-    // Writes `.output/server/wrangler.json` and the redirect `wrangler dev`
-    // and `wrangler deploy` follow; Nitro 2 enables it on Cloudflare's CI only.
+    /**
+     * Writes `.output/server/wrangler.json` and the redirect `wrangler dev`
+     * and `wrangler deploy` follow. Nitro 2 enables it on Cloudflare's CI only.
+     */
     cloudflare: { deployConfig: true },
   },
 
