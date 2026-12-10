@@ -80,7 +80,7 @@ export async function setupApp(
    * The worker is an ES module, and PGlite must not be pre-bundled: its wasm
    * and the worker entry are resolved relative to the package.
    */
-  nuxt.options.vite.optimizeDeps ||= {}
+  nuxt.options.vite.optimizeDeps ||= { include: [], exclude: [] }
   nuxt.options.vite.optimizeDeps.exclude ||= []
   nuxt.options.vite.optimizeDeps.exclude.push('@electric-sql/pglite')
   nuxt.options.vite.worker ||= {}
