@@ -80,7 +80,7 @@
     "defu": "^6.1.7",
     "jiti": "^2.7.0",
     "magic-string": "^1.4.5",
-    "oxc-parser": "^0.161.0",
+    "oxc-parser": "^0.162.0",
     "oxc-walker": "^1.1.1",
     "pathe": "^2.0.3",
     "tinyglobby": "^0.2.17",
@@ -91,8 +91,8 @@
     "@nuxt/devtools": "catalog:",
     "@nuxt/module-builder": "1.0.4",
     "@nuxt/schema": "4.7.1",
-    "@nuxt/test-utils": "4.4.0",
-    "@oxc-project/types": "0.161.0",
+    "@nuxt/test-utils": "4.5.0",
+    "@oxc-project/types": "0.162.0",
     "@playwright/test": "1.65.2",
     "@types/pg": "catalog:",
     "@vue/test-utils": "2.6.0",
@@ -103,17 +103,17 @@
     "nitro": "catalog:",
     "nitropack": "catalog:",
     "nuxt": "catalog:",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
     "pg": "catalog:",
     "playwright-core": "1.65.2",
-    "postgres": "4.2.0",
+    "postgres": "4.3.0",
     "simple-git-hooks": "2.14.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
-    "vue": "3.5.46",
-    "vue-tsc": "3.3.14"
+    "vue": "3.5.47",
+    "vue-tsc": "3.4.1"
   },
   "peerDependencies": {
     "@electric-sql/pglite": "^0.5.13 || ^0.6.0"
@@ -129,7 +129,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.16.1",
+      "version": "12.28.0",
       "onFail": "download"
     },
     "runtime": {
@@ -138,5 +138,5 @@
       "onFail": "error"
     }
   },
-  "packageManager": "pnpm@12.16.1"
+  "packageManager": "pnpm@12.28.0"
 }
