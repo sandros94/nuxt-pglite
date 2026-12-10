@@ -6,7 +6,7 @@
     "dev": "nuxt dev",
     "build": "pnpm --filter nuxt-pglite build && nuxt build",
     "preview": "nuxt preview",
-    "typecheck": "nuxt typecheck --checker=golar",
+    "typecheck": "nuxt typecheck",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio"
@@ -38,11 +38,9 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@golar/vue": "0.1.10",
     "@nuxt/devtools": "catalog:",
     "@types/pg": "catalog:",
     "drizzle-kit": "catalog:",
-    "golar": "0.1.10",
     "typescript": "6.0.3"
   }
 }

@@ -8,7 +8,7 @@
     "build": "nuxt build",
     "preview": "wrangler dev",
     "deploy": "wrangler deploy",
-    "typecheck": "nuxt typecheck --checker=golar",
+    "typecheck": "nuxt typecheck",
     "test": "vitest run"
   },
   "dependencies": {
@@ -21,11 +21,9 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261208.1",
     "@electric-sql/pglite": "catalog:",
-    "@golar/vue": "0.1.10",
     "@nuxt/test-utils": "4.5.0",
     "@types/node": "26.6.11",
     "@types/pg": "catalog:",
-    "golar": "0.1.10",
     "vitest": "5.1.2",
     "wrangler": "4.172.1"
   }

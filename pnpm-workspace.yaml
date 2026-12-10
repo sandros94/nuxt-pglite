@@ -20,6 +20,8 @@ overrides:
   # docs: 2.2.0's `strong` handler recurses forever under remark-mdc 3.11
   # (every `**bold**`), which breaks the llms-full.txt prerender.
   mdast-util-to-markdown: 2.2.6
+  # Type checks run on tsgo, behind the `typescript` API that `vue-tsc` builds on.
+  typescript: npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
 
 minimumReleaseAgeStrict: true
 
