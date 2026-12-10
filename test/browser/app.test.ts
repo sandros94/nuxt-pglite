@@ -67,15 +67,18 @@ test.describe('the instance in a page', () => {
      * The same path the DevTools iframe takes: the app's `NuxtApp`, under a
      * `Symbol.for()` key.
      */
+    // The page loads the worker's part of the config once the tab asks, and not before.
+    const workerConfig = page.waitForRequest(/pglite-config=worker/, { timeout: 5000 })
     const { info, outcome } = await page.evaluate(async () => {
       const root = document.querySelector<AppRoot>('#__nuxt')!
       // oxlint-disable-next-line no-underscore-dangle -- where Vue keeps the app of a mounted element
       const nuxtApp = root.__vue_app__.config.globalProperties.$nuxt
       const bridge = nuxtApp[Symbol.for('nuxt-pglite:devtools')]!
 
-      return { info: bridge.describe(), outcome: await bridge.run('count') }
+      return { info: await bridge.describe(), outcome: await bridge.run('count') }
     })
 
+    await workerConfig
     // The worker's extensions, then the ones of the tab.
     expect(info.extensions).toEqual(['vector', 'live'])
     expect(outcome).toEqual({ ok: true, result: { count: 3 } })

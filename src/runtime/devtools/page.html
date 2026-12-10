@@ -745,7 +745,7 @@
         return target
       }
 
-      function appTarget(state) {
+      async function appTarget(state) {
         const rows = [
           ['Enabled', badge(state.app.enabled)],
           ['Eager', badge(state.app.eager)],
@@ -766,7 +766,13 @@
           if (!current) throw new Error('The app is not loaded.')
           return current
         }
-        const info = bridge().describe()
+        const info = await bridge()
+          .describe()
+          .catch((error) => ({ error: errorMessage(error) }))
+        if (info.error) {
+          target.problem = info.error
+          return target
+        }
         rows.push(...instanceRows(info))
         target.actions = info.actions
         target.run = (id) => live().run(id)
@@ -835,7 +841,7 @@
           refusal: state.server.refusal,
         }
         const server = await serverTarget(rpc, state, view)
-        const app = appTarget(state)
+        const app = await appTarget(state)
 
         tabbed([
           {
