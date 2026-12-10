@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'pathe'
 import {
@@ -115,7 +115,7 @@ export async function setupConfig(
           reason: `\`${displayPath(rootDir, server)}\` cannot be imported in the Vue part of your app: it holds the hooks of the server instance. Move what both sides use to a file of its own, and import that file from both.`,
         }
       : undefined
-  const appBuild = { ...env, refused }
+  const appBuild = { ...env, files: { app, worker: app }, refused }
   addBuildPlugin({
     vite: () => configPlugin.vite(appBuild),
     webpack: () => configPlugin.webpack(appBuild),
@@ -133,7 +133,7 @@ export async function setupConfig(
     nitroConfig.rollupConfig ||= {}
     const { plugins } = nitroConfig.rollupConfig
     nitroConfig.rollupConfig.plugins = [
-      configPlugin.rollup(env),
+      configPlugin.rollup({ ...env, files: { server } }),
       ...(Array.isArray(plugins) ? plugins : plugins ? [plugins] : []),
     ]
   })
@@ -194,15 +194,34 @@ function parseConfigId(id: string): { file: string; target: ConfigTarget } | und
 }
 
 interface ConfigPluginOptions extends PGliteEnv {
+  /** The file each target loads. The loader reads no other file, whatever path an id names. */
+  files: Partial<Record<ConfigTarget, string>>
   /** A file the build may not load as it is, with the error to throw when it does. */
   refused?: { file: string; reason: string }
 }
 
 /** Loads the ids {@link configId} builds, leaving out the override `env` does not select. */
-const configPlugin = createUnplugin(({ refused, ...env }: ConfigPluginOptions) => {
+const configPlugin = createUnplugin(({ files, refused, ...env }: ConfigPluginOptions) => {
   // A bundler may add a query to the path of a file it loads as it is.
   const isRefused = (id: string): boolean => id.split('?', 1)[0] === refused?.file
   let viteRoot: string | undefined
+
+  /**
+   * Vite names a file inside its root by the path from that root, and a file
+   * outside it under `/@fs`, which `parseConfigId()` leaves out.
+   */
+  const findConfig = (id: string): { file: string; target: ConfigTarget } | undefined => {
+    const parsed = parseConfigId(id)
+    const file = parsed && files[parsed.target]
+    if (!parsed || file === undefined) {
+      return undefined
+    }
+
+    const isNamed =
+      parsed.file === file || (viteRoot !== undefined && join(viteRoot, parsed.file) === file)
+
+    return isNamed ? { file, target: parsed.target } : undefined
+  }
 
   return {
     name: 'nuxt-pglite:config',
@@ -213,26 +232,14 @@ const configPlugin = createUnplugin(({ refused, ...env }: ConfigPluginOptions) =
       },
     },
     resolveId(id) {
-      const parsed = parseConfigId(id)
-      if (!parsed) {
-        return undefined
-      }
+      const config = findConfig(id)
 
-      /**
-       * Vite names a file inside its root by the path from that root, and a
-       * file outside it under `/@fs`, which `parseConfigId()` leaves out.
-       */
-      let { file } = parsed
-      if (viteRoot !== undefined && !existsSync(file)) {
-        file = join(viteRoot, file)
-      }
-
-      return configId(file, parsed.target)
+      return config && configId(config.file, config.target)
     },
-    loadInclude: (id) => parseConfigId(id) !== undefined || isRefused(id),
+    loadInclude: (id) => findConfig(id) !== undefined || isRefused(id),
     async load(id) {
-      const parsed = parseConfigId(id)
-      if (!parsed) {
+      const config = findConfig(id)
+      if (!config) {
         if (refused && isRefused(id)) {
           throw new Error(refused.reason)
         }
@@ -240,11 +247,11 @@ const configPlugin = createUnplugin(({ refused, ...env }: ConfigPluginOptions) =
         return undefined
       }
 
-      this.addWatchFile(parsed.file)
+      this.addWatchFile(config.file)
       const { code, map } = transformConfig(
-        await readFile(parsed.file, 'utf8'),
-        parsed.file,
-        parsed.target,
+        await readFile(config.file, 'utf8'),
+        config.file,
+        config.target,
         env,
       )
 

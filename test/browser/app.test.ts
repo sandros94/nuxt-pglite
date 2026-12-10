@@ -1,4 +1,5 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { useTestContext } from '@nuxt/test-utils/e2e'
 import { expect, test } from '@nuxt/test-utils/playwright'
@@ -60,6 +61,23 @@ test('runs an app action for the DevTools tab', async ({ page, goto }, { project
   })
 
   expect(outcome).toEqual({ ok: true, result: { count: 1 } })
+})
+
+test('loads no file but the config files through their loader', async ({ request }, {
+  project,
+}) => {
+  test.skip(project.name !== 'dev', 'the dev server answers a request for a source file')
+  const directory = await mkdtemp(join(tmpdir(), 'nuxt-pglite-'))
+  const file = join(directory, 'pglite.config.ts')
+  await writeFile(file, "export default { init: () => 'of-another-project' }\n")
+
+  const answer = await request.get(`/_nuxt/@fs${file}?pglite-config=app&lang.ts`)
+  await rm(directory, { recursive: true })
+
+  expect([answer.status(), await answer.text()]).toEqual([
+    403,
+    expect.not.stringContaining('of-another-project'),
+  ])
 })
 
 test('ships the PGlite engine in the worker bundle alone', async ({ baseURL }, { project }) => {
