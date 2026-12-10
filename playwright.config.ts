@@ -21,6 +21,8 @@ export const DEVTOOLS_TOKEN = 'nuxt-pglite-browser-tests'
 export default defineConfig<ConfigOptions>({
   testDir: './test/browser',
   forbidOnly: !!process.env.CI,
+  // On a runner's few cores, a second worker builds its app while the first one's tests wait.
+  workers: process.env.CI ? 1 : undefined,
   projects: [
     { name: 'build', testMatch: 'app.test.ts', use: { nuxt: { rootDir } } },
     {
