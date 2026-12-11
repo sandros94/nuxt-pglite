@@ -10,7 +10,7 @@ catalog:
   "@types/pg": ^8.23.1
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
-  nitro: ^3.0.261103-rc
+  nitro: ^3.0.261211-rc
   nitropack: 2.14.0
   nuxt: ^4.7.1
   pg: ^8.23.1
@@ -26,10 +26,12 @@ overrides:
 minimumReleaseAgeStrict: true
 
 minimumReleaseAgeExclude:
+  - 'h3'
   - 'nitro'
   - 'nuxt'
   - 'nuxt-nightly'
   - '@nuxt/*'
+  - 'srvx'
 
 allowBuilds:
   '@parcel/watcher': false
