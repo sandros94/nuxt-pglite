@@ -80,16 +80,29 @@ export type ResolvedPGliteAppConfigOf<C> = ResolvedPGliteAppConfig<
 >
 
 /** What the `run` of an app action receives. */
-export interface PGliteAppActionContext<M extends Extensions = {}, E extends Extensions = {}> {
+export interface PGliteAppActionContext<E extends Extensions = {}, M extends Extensions = {}> {
   pg: PGliteAppInstanceFor<{ extensions?: E; mainThreadExtensions?: M }>
 }
 
 /**
  * An action that runs in the tab against the in-browser instance, listed in
- * the `devtoolsActions` of the app's `pglite.config.ts`.
+ * the `devtoolsActions` of the app's `pglite.config.ts`. `E` and `M` are the
+ * types of the `extensions` and `mainThreadExtensions` its `run` uses on `pg`.
+ *
+ * @example
+ * ```ts
+ * import type { live } from '@electric-sql/pglite/live'
+ * import type { PGliteAppAction } from 'nuxt-pglite'
+ *
+ * const watch: PGliteAppAction<{}, { live: typeof live }> = {
+ *   id: 'watch',
+ *   label: 'Watch the items',
+ *   run: async ({ pg }) => (await pg.live.query('SELECT * FROM items')).initialResults.rows,
+ * }
+ * ```
  */
-export type PGliteAppAction<M extends Extensions = {}, E extends Extensions = {}> = PGliteAction<
-  PGliteAppActionContext<M, E>
+export type PGliteAppAction<E extends Extensions = {}, M extends Extensions = {}> = PGliteAction<
+  PGliteAppActionContext<E, M>
 >
 
 /**

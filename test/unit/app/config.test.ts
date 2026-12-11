@@ -3,7 +3,11 @@ import { live } from '@electric-sql/pglite/live'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { definePGliteAppConfig } from '../../../src/runtime/app/config'
-import type { MainThreadInstanceFor, PGliteAppInstanceFor } from '../../../src/runtime/app/config'
+import type {
+  MainThreadInstanceFor,
+  PGliteAppAction,
+  PGliteAppInstanceFor,
+} from '../../../src/runtime/app/config'
 import type { PGliteHookContext, PGliteWorkerInstanceFor } from '../../../src/runtime/core'
 
 describe('definePGliteAppConfig', () => {
@@ -35,5 +39,23 @@ describe('definePGliteAppConfig', () => {
     expectTypeOf<MainThreadInstanceFor<Config>>().toHaveProperty('live')
     expectTypeOf<MainThreadInstanceFor<Config>>().not.toHaveProperty('isLeader')
     expectTypeOf<PGliteAppInstanceFor<Config>>().toEqualTypeOf<PGliteWorkerInstanceFor<Config>>()
+  })
+})
+
+describe('PGliteAppAction', () => {
+  it('takes the type parameters of the config, in its order', () => {
+    const action: PGliteAppAction<{ citext: typeof citext }, { live: typeof live }> = {
+      id: 'live',
+      label: 'Live',
+      run: ({ pg }) => {
+        expectTypeOf(pg.live).not.toBeAny()
+      },
+    }
+
+    definePGliteAppConfig({
+      extensions: { citext },
+      mainThreadExtensions: { live },
+      devtoolsActions: [action],
+    })
   })
 })
