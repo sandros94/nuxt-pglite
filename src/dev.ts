@@ -86,9 +86,7 @@ export async function setupDev(
       describeActions(socketActions, 'socket')
     }
 
-    /**
-     * Nitro's server actions are known only once Nitro answers, so the `nitro` target always counts as having actions.
-     */
+    // Nitro's server actions are known only once Nitro answers, so the `nitro` target always counts as having actions.
     const hasActions = socketActions.length > 0 || target === 'nitro'
     if (runner.terminal.interactive && hasActions) {
       nuxt.hook('pglite:devtools:prompt', () => runner.prompt())
@@ -239,9 +237,7 @@ export function devtoolsState({
   }
 }
 
-/**
- * Finds the client of the DevTools the app runs, so the page and DevTools speak one version. `undefined` without DevTools, or with one that has no such client.
- */
+/** Finds the client of the DevTools the app runs, so the page and DevTools speak one version. `undefined` without DevTools, or with one that has no such client. */
 export async function resolveKitClient(modulesDir: string[]): Promise<string | undefined> {
   // TODO: revisit based on upstream
   const devtools = await tryResolveModule('@nuxt/devtools', modulesDir.map(directoryToURL))

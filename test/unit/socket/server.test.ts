@@ -40,9 +40,7 @@ const visitAndLeave = async (server: PGliteSocketServer) => {
   await visitor.end()
 }
 
-/**
- * Resolves with the first error a client receives outside of a query, such as when the server terminates its connection. The listener stays, because `pg` reports the closed connection as another error.
- */
+/** Resolves with the first error a client receives outside of a query, such as when the server terminates its connection. The listener stays, because `pg` reports the closed connection as another error. */
 const firstError = (client: Client) =>
   new Promise<Error & { code?: string }>((resolve) => {
     client.on('error', resolve)
@@ -210,9 +208,7 @@ const collect = (client: Client) => {
 }
 
 afterEach(async () => {
-  /**
-   * `end()` resolves immediately for a client that never connected or is already closed, so the hook can close every registered client unconditionally.
-   */
+  // `end()` resolves immediately for a client that never connected or is already closed, so the hook can close every registered client unconditionally.
   await Promise.all(clients.map((client) => client.end()))
   clients.length = 0
 
@@ -332,9 +328,7 @@ describe('createPGliteSocketServer', () => {
   it('keeps concurrent extended-protocol queries from different clients apart', async () => {
     const connected = await Promise.all([0, 1, 2].map(() => connectClient(server)))
 
-    /**
-     * Each client runs its queries in sequence, while the clients run in parallel so that their Parse/Bind/Execute/Sync pipelines interleave. The SQL differs per client, so binding to another client's unnamed statement would show up in the results.
-     */
+    // Each client runs its queries in sequence, while the clients run in parallel so that their Parse/Bind/Execute/Sync pipelines interleave. The SQL differs per client, so binding to another client's unnamed statement would show up in the results.
     const results = await Promise.all(
       connected.map(async (client, c) => {
         const rows: { v: number; c: number }[] = []
@@ -687,9 +681,7 @@ describe('createPGliteSocketServer', () => {
       expect((await waiting).rows).toEqual([{ v: 1 }])
     })
 
-    /**
-     * PGlite cannot interrupt a statement, and Postgres ignores a cancel that arrives while the backend is idle in a transaction.
-     */
+    // PGlite cannot interrupt a statement, and Postgres ignores a cancel that arrives while the backend is idle in a transaction.
     it('ignores a cancel for the client owning the backend', async () => {
       const { client: owner, key } = await connectKeyed(server)
 
@@ -1030,9 +1022,7 @@ describe('createPGliteSocketServer lifecycle and options', () => {
     expect(server.url).toBe(`postgres://me@${host}:${String(port)}/app`)
   })
 
-  /**
-   * PGlite's `close()` takes the locks the backend holds for a client: one left held would keep the instance from ever closing.
-   */
+  // PGlite's `close()` takes the locks the backend holds for a client: one left held would keep the instance from ever closing.
   it('leaves the locks free once closed while a client waits on the app', async () => {
     const own = new PGlite()
     const server = await createPGliteSocketServer(own).listen()
@@ -1067,9 +1057,7 @@ describe('createPGliteSocketServer lifecycle and options', () => {
     await holder.query("SET application_name = 'held'")
     await holder.query('BEGIN')
 
-    /**
-     * Queued behind the holder's transaction, then left: `query()` and `end()` in a row.
-     */
+    // Queued behind the holder's transaction, then left: `query()` and `end()` in a row.
     const leaver = await connectRaw(server)
 
     leaver.socket.write(
@@ -1099,9 +1087,7 @@ describe('createPGliteSocketServer lifecycle and options', () => {
 
     const seen = db.query<{ n: number }>('SELECT count(*)::int AS n FROM close_app')
 
-    /**
-     * The cleanup on close starts with a Sync. The mock holds it back until the app's statement has run, or long enough for it to have run were the locks free.
-     */
+    // The cleanup on close starts with a Sync. The mock holds it back until the app's statement has run, or long enough for it to have run were the locks free.
     const execProtocolRaw = db.execProtocolRaw.bind(db)
     let closing = false
 

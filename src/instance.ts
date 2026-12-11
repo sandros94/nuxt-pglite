@@ -41,9 +41,7 @@ async function removableDataDir(dataDir: string | undefined): Promise<string | u
   if (!stats.isDirectory()) {
     throw new Error(`${directory} is not a directory, so it is not reset.`)
   }
-  /**
-   * Every Postgres data directory has `PG_VERSION`. An empty directory is what a failed creation leaves.
-   */
+  // Every Postgres data directory has `PG_VERSION`. An empty directory is what a failed creation leaves.
   const isPGlite = await access(join(directory, 'PG_VERSION')).then(
     () => true,
     () => false,

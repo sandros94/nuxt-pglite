@@ -65,9 +65,7 @@ export async function readMigrations(dir: string): Promise<MigrationFile[]> {
     migrations.set(migration.name, migration)
   }
 
-  /**
-   * Same order as Netlify's own dev applier (`@netlify/database-dev`). Timestamp-prefixed names sort alike in every locale.
-   */
+  // Same order as Netlify's own dev applier (`@netlify/database-dev`). Timestamp-prefixed names sort alike in every locale.
   return [...migrations.values()].toSorted((a, b) => a.name.localeCompare(b.name))
 }
 

@@ -20,9 +20,7 @@ import { createPGliteSocketServer } from '../socket/server'
 import type { PGliteSocketServer, PGliteSocketServerOptions } from '../socket/server'
 import { loadPGliteConfig } from './config'
 
-/**
- * Socket options of `createTestDatabase()`: the options of `pglite.socket` without `devtoolsActions`, plus `user`, `database` and `logger`.
- */
+/** Socket options of `createTestDatabase()`: the options of `pglite.socket` without `devtoolsActions`, plus `user`, `database` and `logger`. */
 export interface TestSocketOptions extends PGliteSocketServerOptions, PGliteSocketEnvOptions {}
 
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] }
@@ -70,9 +68,7 @@ export interface TestDatabaseOptions<E extends Extensions = {}> {
    */
   runtimeConfig?: DeepPartial<PGliteRuntimeConfig>
 
-  /**
-   * Import aliases the config file uses, such as `~~` or `#shared`: name to absolute path, as in `nuxt.options.alias`. Applies when `config` is a path.
-   */
+  /** Import aliases the config file uses, such as `~~` or `#shared`: name to absolute path, as in `nuxt.options.alias`. Applies when `config` is a path. */
   alias?: Record<string, string>
 
   /**
@@ -129,9 +125,7 @@ export interface TestDatabase<E extends Extensions = {}> {
    */
   fork(options?: { socket?: boolean | TestSocketOptions }): Promise<TestDatabase<E>>
 
-  /**
-   * Closes the open forks and the socket, runs the config's `dispose`, closes the instance and restores the variables it set. Forks skip `dispose`.
-   */
+  /** Closes the open forks and the socket, runs the config's `dispose`, closes the instance and restores the variables it set. Forks skip `dispose`. */
   close(): Promise<void>
 }
 
@@ -181,9 +175,7 @@ export async function createTestDatabase(options: TestDatabaseOptions = {}): Pro
     import('@electric-sql/pglite'),
     typeof input === 'string' ? loadPGliteConfig(input, { alias, rootDir }) : input,
   ])
-  /**
-   * Drops a custom `fs`: it takes the place of `dataDir`, so the test database would write to the app's data.
-   */
+  // Drops a custom `fs`: it takes the place of `dataDir`, so the test database would write to the app's data.
   const { fs: _fs, ...rest } = resolvePGliteConfig(loaded, { options: options.options })
   const path = toHostDataDir(dataDir)
   const config: ResolvedPGliteConfig = {
@@ -233,9 +225,7 @@ async function openDatabase(
   let closing: Promise<void> | undefined
 
   const shutdown = async () => {
-    /**
-     * allSettled, not all: close the instance only once nothing runs on it, whatever failed.
-     */
+    // allSettled, not all: close the instance only once nothing runs on it, whatever failed.
     const settled = await Promise.allSettled([
       ...[...forks].map((child) => child.close()),
       server?.close(),

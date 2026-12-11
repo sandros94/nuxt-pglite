@@ -47,9 +47,7 @@ export interface ModuleSocketOptions {
    * @default 0 (a free port)
    */
   port?: number
-  /**
-   * Directory to serve a Unix socket from, instead of `host`. A relative path resolves from the root directory. The socket file is `.s.PGSQL.<port>`, with port 5432 unless `port` is set.
-   */
+  /** Directory to serve a Unix socket from, instead of `host`. A relative path resolves from the root directory. The socket file is `.s.PGSQL.<port>`, with port 5432 unless `port` is set. */
   path?: string
   /**
    * Environment variables to set to the socket's connection URL.
@@ -152,24 +150,18 @@ export interface ModuleSocketOptions {
 export interface PGliteSocketActionContext {
   /** Connection URL of the development socket. */
   socketUrl: string
-  /**
-   * The variables the socket set, with their values. Spread them into the environment of a command so it reaches the socket as the app does.
-   */
+  /** The variables the socket set, with their values. Spread them into the environment of a command so it reaches the socket as the app does. */
   env: Record<string, string>
   /** Data directory the socket serves. `undefined` for an in-memory database. */
   dataDir?: string
-  /**
-   * The terminals of Nuxt DevTools. Its `startChildProcess()` starts a long-running command and streams its output to a terminal there. `undefined` until DevTools is ready, and in an app that does not install it.
-   */
+  /** The terminals of Nuxt DevTools. Its `startChildProcess()` starts a long-running command and streams its output to a terminal there. `undefined` until DevTools is ready, and in an app that does not install it. */
   terminals: DevToolsTerminalHost | undefined
   /** The `nuxt dev` terminal. Use it to prompt or notify. */
   terminal: NuxtTerminal
   logger: NuxtLogger
 }
 
-/**
- * An action that runs in the `nuxt dev` process and reaches the database through the socket URL, such as a CLI, a migration or a database studio. See {@link ModuleSocketOptions.devtoolsActions}.
- */
+/** An action that runs in the `nuxt dev` process and reaches the database through the socket URL, such as a CLI, a migration or a database studio. See {@link ModuleSocketOptions.devtoolsActions}. */
 export type PGliteSocketAction = PGliteAction<PGliteSocketActionContext>
 
 /** Options of the server instance, set as `pglite.server` in `nuxt.config`. */
@@ -310,9 +302,7 @@ export interface ModuleRuntimeConfig {
   pglite: {
     /** Connection URL of the development socket. Empty when it does not run. */
     url: string
-    /**
-     * Overrides the server instance's `dataDir` at runtime. Set it with `NUXT_PGLITE_DATA_DIR`.
-     */
+    /** Overrides the server instance's `dataDir` at runtime. Set it with `NUXT_PGLITE_DATA_DIR`. */
     dataDir: string
   }
 }

@@ -1,6 +1,4 @@
-/**
- * The database `applyMigrations()` runs against. A PGlite instance fits as is. Wrap a `pg` pool with `fromPool()`.
- */
+/** The database `applyMigrations()` runs against. A PGlite instance fits as is. Wrap a `pg` pool with `fromPool()`. */
 export interface MigrationExecutor {
   /** Runs a SQL text of one or more statements, without parameters. */
   exec(sql: string): Promise<unknown>
@@ -69,9 +67,7 @@ export function fromPool(pool: PoolLike): MigrationExecutor {
 
 function bind(target: Queryable): Pick<MigrationExecutor, 'exec' | 'query'> {
   return {
-    /**
-     * No values: `pg` then uses the simple query protocol, which runs every statement in the text. With values it accepts a single one.
-     */
+    // No values: `pg` then uses the simple query protocol, which runs every statement in the text. With values it accepts a single one.
     exec: (sql) => target.query(sql),
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     query: async (sql, params) => (await target.query(sql, params)) as { rows: never[] },

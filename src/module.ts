@@ -61,9 +61,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
     const server = await setupServer(options, files, nuxt, resolver)
     await setupApp(options, files, nuxt, resolver)
 
-    /**
-     * Keep `setupDev` a static import: a dynamic one splits it into a shared chunk, from where `import.meta.url` no longer finds `runtime/`.
-     */
+    // Keep `setupDev` a static import: a dynamic one splits it into a shared chunk, from where `import.meta.url` no longer finds `runtime/`.
     if (nuxt.options.dev) {
       // The socket's instance lives in this process, where only a restart recreates it.
       watchConfigFiles(nuxt, files, { restartOnServerChange: server.socket !== undefined })

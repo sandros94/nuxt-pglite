@@ -30,9 +30,7 @@ declare global {
   }
 }
 
-/**
- * The PGlite options that are plain values. A config file does not take them: whoever creates the instance passes them.
- */
+/** The PGlite options that are plain values. A config file does not take them: whoever creates the instance passes them. */
 export const SERIALIZABLE_OPTIONS = [
   'dataDir',
   'username',
@@ -75,9 +73,7 @@ export interface PGliteHookContext {
   readonly runtimeConfig: PGliteRuntimeConfig
 }
 
-/**
- * The hooks of an instance of type `I`. A config holds them, and so do the options of `createPGliteProvider()` when you create the instance yourself.
- */
+/** The hooks of an instance of type `I`. A config holds them, and so do the options of `createPGliteProvider()` when you create the instance yourself. */
 export interface PGliteHooks<I> {
   /**
    * Runs once on each new instance, before its provider hands it out. Use it for `CREATE EXTENSION`, schema setup or seeding.
@@ -144,17 +140,13 @@ export interface PGliteEnvOverrides<C> {
   $production?: Partial<C>
 }
 
-/**
- * The PGlite options that are plain values, such as `dataDir`. You pass them to `resolvePGliteConfig()`. Every other option holds something to import, and goes in the config file.
- */
+/** The PGlite options that are plain values, such as `dataDir`. You pass them to `resolvePGliteConfig()`. Every other option holds something to import, and goes in the config file. */
 export type SerializablePGliteOptions = Pick<
   PGliteOptions,
   Extract<keyof PGliteOptions, SerializableOption>
 >
 
-/**
- * The PGliteWorker options that are plain values. You pass them to `resolvePGliteConfig()`. Every other option goes in the config file. A `PGliteWorker` instance takes no `fs`, `parsers` or `serializers`: they cannot be posted to its worker.
- */
+/** The PGliteWorker options that are plain values. You pass them to `resolvePGliteConfig()`. Every other option goes in the config file. A `PGliteWorker` instance takes no `fs`, `parsers` or `serializers`: they cannot be posted to its worker. */
 export type SerializablePGliteWorkerOptions = Pick<
   PGliteWorkerOptions,
   Extract<keyof PGliteWorkerOptions, SerializableWorkerOption>
@@ -164,15 +156,11 @@ export type SerializablePGliteWorkerOptions = Pick<
 export type PGliteInstanceFor<C extends { extensions?: Extensions }> = PGlite &
   PGliteInterfaceExtensions<C['extensions']>
 
-/**
- * The type of the instance a config creates in a worker. The `mainThreadExtensions` add their namespaces to it. The `extensions` stay in the worker.
- */
+/** The type of the instance a config creates in a worker. The `mainThreadExtensions` add their namespaces to it. The `extensions` stay in the worker. */
 export type PGliteWorkerInstanceFor<C extends { mainThreadExtensions?: Extensions }> =
   PGliteWorker & PGliteInterfaceExtensions<C['mainThreadExtensions']>
 
-/**
- * The config a `PGlite` instance is created from: every PGlite option plus `init`, `dispose` and `devtoolsActions`. `createPGliteProvider()` takes it. Write it as one object, or build it with `resolvePGliteConfig()` from a {@link PGliteConfig} and the plain options.
- */
+/** The config a `PGlite` instance is created from: every PGlite option plus `init`, `dispose` and `devtoolsActions`. `createPGliteProvider()` takes it. Write it as one object, or build it with `resolvePGliteConfig()` from a {@link PGliteConfig} and the plain options. */
 export interface ResolvedPGliteConfig<E extends Extensions = {}>
   extends PGliteOptions<E>, PGliteHooks<PGliteInstanceFor<{ extensions?: E }>> {
   // `NoInfer`: an action typed for fewer extensions must not narrow the config's own.
@@ -222,9 +210,7 @@ type ConfigKeys<E extends Extensions> = Omit<
 export type PGliteConfig<E extends Extensions = {}> = ConfigKeys<E> &
   PGliteEnvOverrides<ConfigKeys<E>>
 
-/**
- * The config a `PGliteWorker` instance is created from: the PGliteWorker options plus the keys of {@link PGliteWorkerConfig}. `I` is the instance its hooks and actions receive: the worker's by default. A host that may create the instance some other way states its own.
- */
+/** The config a `PGliteWorker` instance is created from: the PGliteWorker options plus the keys of {@link PGliteWorkerConfig}. `I` is the instance its hooks and actions receive: the worker's by default. A host that may create the instance some other way states its own. */
 export interface ResolvedPGliteWorkerConfig<
   E extends Extensions = {},
   M extends Extensions = {},

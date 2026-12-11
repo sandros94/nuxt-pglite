@@ -1,6 +1,5 @@
-/**
- * `#pglite/app` while `pglite.app` is disabled: `usePGlite()` rejects and the live-query composables throw, each naming the option to set.
- */
+/** `#pglite/app` while `pglite.app` is disabled: `usePGlite()` rejects and the live-query composables throw, each naming the option to set. */
+
 /** The type of the in-browser instance: there is none while the app side is disabled. */
 export type PGliteAppInstance = never
 

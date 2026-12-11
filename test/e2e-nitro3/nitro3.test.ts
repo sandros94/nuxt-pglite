@@ -33,16 +33,12 @@ describe('e2e: module against the Nitro 3 fixture', async () => {
     expect(server + browser).not.toMatch(/nitro3-fixture-\w+-action-marker/)
   })
 
-  /**
-   * Tracing copies a package whole, which for a workspace package is the repository it resolves to.
-   */
+  // Tracing copies a package whole, which for a workspace package is the repository it resolves to.
   it('leaves dependency tracing to the app', () => {
     expect(useTestContext().nuxt!.options.nitro.traceDeps).toBeUndefined()
   })
 
-  /**
-   * Vite serves a package kept out of the optimizer as is, which breaks a CommonJS one.
-   */
+  // Vite serves a package kept out of the optimizer as is, which breaks a CommonJS one.
   it('keeps PGlite alone out of the dependency optimizer', () => {
     const exclude = useTestContext().nuxt!.options.vite.optimizeDeps?.exclude
     expect(exclude).toContain('@electric-sql/pglite')

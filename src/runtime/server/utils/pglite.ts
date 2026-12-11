@@ -65,9 +65,7 @@ let provider: PGliteProvider<PGliteServerInstance> | undefined
  * ```
  */
 export const pglite: PGliteProvider<PGliteServerInstance> = {
-  /**
-   * Created on first use: runtime config is not readable while the server bundle is evaluated. `async`, so a refusal to create it rejects as every other failure does.
-   */
+  // Created on first use: runtime config is not readable while the server bundle is evaluated. `async`, so a refusal to create it rejects as every other failure does.
   use: async () => (provider ??= createProvider()).use(),
   get instance() {
     return provider?.instance

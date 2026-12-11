@@ -1,6 +1,4 @@
-/**
- * `nuxt-pglite/testing/nuxt`: the options `nuxt.config` implies for a test database. `nuxt-pglite/testing` itself needs no Nuxt.
- */
+/** `nuxt-pglite/testing/nuxt`: the options `nuxt.config` implies for a test database. `nuxt-pglite/testing` itself needs no Nuxt. */
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findPath, loadNuxtConfig } from '@nuxt/kit'
@@ -8,9 +6,7 @@ import type { Nuxt } from '@nuxt/schema'
 
 import type { TestDatabaseOptions } from './database'
 
-/**
- * The module adds these while Nuxt runs. The two entries need no Nuxt, so a config file that imports through them loads in a test as it is.
- */
+/** The module adds these while Nuxt runs. The two entries need no Nuxt, so a config file that imports through them loads in a test as it is. */
 const OWN_ALIASES = Object.fromEntries(
   ['core', 'migrations'].map((entry) => [
     `#pglite/${entry}`,

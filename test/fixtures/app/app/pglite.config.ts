@@ -1,8 +1,6 @@
 import { live } from '@electric-sql/pglite/live'
 import { vector } from '@electric-sql/pglite-pgvector'
-/**
- * A CommonJS package, which the browser can only load once Vite has pre-bundled it.
- */
+// A CommonJS package, which the browser can only load once Vite has pre-bundled it.
 import dayjs from 'dayjs'
 
 const due = dayjs('2026-01-01').add(1, 'week').format('YYYY-MM-DD')

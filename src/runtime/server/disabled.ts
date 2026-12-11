@@ -1,4 +1,5 @@
 /** `#pglite/server` while `pglite.server` is disabled: `usePGlite()` rejects. */
+
 /** The type of the server instance: there is none while the server side is disabled. */
 export type PGliteServerInstance = never
 

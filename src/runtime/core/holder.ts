@@ -32,21 +32,15 @@ export interface PGliteProvider<T extends PGliteClosable> {
   /** The instance when it is created and open, otherwise `undefined`. Never creates it. */
   readonly instance: T | undefined
 
-  /**
-   * Runs `dispose` and closes the instance. Waits for a creation in progress and closes that instance too. Does nothing without an instance. The next `use()` creates a new one. Rejects when called from inside `init` with an `initScope` set.
-   */
+  /** Runs `dispose` and closes the instance. Waits for a creation in progress and closes that instance too. Does nothing without an instance. The next `use()` creates a new one. Rejects when called from inside `init` with an `initScope` set. */
   close(): Promise<void>
 }
 
 /** What `createPGliteProvider()` takes from its host, whichever way the instance is created. */
 export interface PGliteProviderHostOptions {
-  /**
-   * Makes `use()` and `close()` reject when called from inside `init`. Without it, such a call waits for `init`, which waits for the call, and never resolves. See {@link PGliteInitScope}.
-   */
+  /** Makes `use()` and `close()` reject when called from inside `init`. Without it, such a call waits for `init`, which waits for the call, and never resolves. See {@link PGliteInitScope}. */
   initScope?: PGliteInitScope
-  /**
-   * Returns what `init` and `dispose` receive as `runtimeConfig`. Called each time a hook reads it. Without it, a hook that reads `runtimeConfig` throws.
-   */
+  /** Returns what `init` and `dispose` receive as `runtimeConfig`. Called each time a hook reads it. Without it, a hook that reads `runtimeConfig` throws. */
   runtimeConfig?: () => PGliteRuntimeConfig
 }
 
@@ -120,9 +114,7 @@ export function createInstanceProvider<T extends PGliteClosable>({
     return pg
   }
 
-  /**
-   * Keep synchronous until `pending` is set: a close() right after use() must see the creation in flight.
-   */
+  // Keep synchronous until `pending` is set: a close() right after use() must see the creation in flight.
   const acquire = (): Promise<T> => {
     if (instance && !instance.closed) {
       return Promise.resolve(instance)

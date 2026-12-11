@@ -1,6 +1,4 @@
-/**
- * `nuxt-pglite/core`: the config helpers and the instance provider, usable on a server and in the browser.
- */
+/** `nuxt-pglite/core`: the config helpers and the instance provider, usable on a server and in the browser. */
 export { definePGliteConfig, resolvePGliteConfig } from './config'
 export type {
   PGliteConfig,

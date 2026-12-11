@@ -22,9 +22,7 @@ describe('e2e: module against the basic fixture', async () => {
   })
 
   it('queries the server PGlite instance with a configured extension', async () => {
-    /**
-     * Typed explicitly, because the route is the fixture's and unknown here. Resolving it through Nitro 3's route types can exceed TypeScript's depth limit, depending on unrelated declarations in the program.
-     */
+    // Typed explicitly, because the route is the fixture's and unknown here. Resolving it through Nitro 3's route types can exceed TypeScript's depth limit, depending on unrelated declarations in the program.
     expect(await $fetch<unknown>('/api/query')).toMatchObject({ sum: 2, ci: true })
   })
 

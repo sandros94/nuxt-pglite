@@ -5,16 +5,12 @@ import { createJiti } from 'jiti'
 import { importServerConfig } from '../config/load'
 import type { PGliteConfig } from '../core/config'
 
-/**
- * Nuxt's default `extensions`, in order. Not imported from `@nuxt/kit`, which this entry does not depend on.
- */
+/** Nuxt's default `extensions`, in order. Not imported from `@nuxt/kit`, which this entry does not depend on. */
 const EXTENSIONS = ['', '.mjs', '.js', '.cjs', '.mts', '.ts', '.cts', '.tsx', '.jsx']
 
 /** Options of `loadPGliteConfig()`. */
 export interface LoadPGliteConfigOptions {
-  /**
-   * Import aliases the config file uses, such as `~~` or `#shared`: name to absolute path, as in `nuxt.options.alias`.
-   */
+  /** Import aliases the config file uses, such as `~~` or `#shared`: name to absolute path, as in `nuxt.options.alias`. */
   alias?: Record<string, string>
 
   /**
@@ -48,9 +44,7 @@ export async function loadPGliteConfig(
   { alias, rootDir = process.cwd() }: LoadPGliteConfigOptions = {},
 ): Promise<PGliteConfig> {
   const file = await findConfigFile(isAbsolute(path) ? path : resolve(rootDir, path))
-  /**
-   * Uncached: what the file imports is read again when edited between two loads in the same process (a watch run).
-   */
+  // Uncached: what the file imports is read again when edited between two loads in the same process (a watch run).
   const jiti = createJiti(rootDir, { alias, moduleCache: false })
 
   return importServerConfig(file, jiti)

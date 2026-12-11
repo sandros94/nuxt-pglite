@@ -21,9 +21,7 @@ import { createInstance } from '#pglite/app-instance'
 export type PGliteAppInstance = PGliteAppInstanceFor<typeof config>
 
 function createProvider(): PGliteProvider<PGliteAppInstance> {
-  /**
-   * What `createPGliteProvider({ create })` runs. Imported from its own file: the other form of that function imports the PGlite engine, which a build would add as a chunk for the page to prefetch.
-   */
+  // What `createPGliteProvider({ create })` runs. Imported from its own file: the other form of that function imports the PGlite engine, which a build would add as a chunk for the page to prefetch.
   return createInstanceProvider({
     create: createInstance,
     init: config.init,

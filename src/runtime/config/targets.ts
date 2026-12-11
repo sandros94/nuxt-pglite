@@ -43,9 +43,7 @@ const TARGETS: Record<
   Helpers & Pick<PruneOptions, 'keep' | 'keysOnly'> & { side: ConfigSide }
 > = {
   server: { side: 'server', ...SERVER_HELPERS },
-  /**
-   * Postgres extensions load in the worker only, and the worker reads nothing else: the rest reaches it as options the main thread posts.
-   */
+  // Postgres extensions load in the worker only, and the worker reads nothing else: the rest reaches it as options the main thread posts.
   app: { side: 'app', ...APP_HELPERS, keep: (key) => key !== 'extensions' },
   worker: {
     side: 'app',
@@ -62,9 +60,7 @@ export interface ConfigEnv {
 }
 
 export const CONFIG_TARGETS = ['server', 'app', 'worker'] as const
-/**
- * What reads a config file: `server` for the server instance, `app` for the browser's main thread and `worker` for its Web Worker. The last two read the app's file.
- */
+/** What reads a config file: `server` for the server instance, `app` for the browser's main thread and `worker` for its Web Worker. The last two read the app's file. */
 export type ConfigTarget = (typeof CONFIG_TARGETS)[number]
 
 /**

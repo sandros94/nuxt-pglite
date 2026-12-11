@@ -67,9 +67,7 @@ export interface PruneOptions {
   override?: OverrideKey
   /** Returns why a key of the config or of an override is refused, or `undefined` for a key they take. */
   refuse?: (key: string) => string | undefined
-  /**
-   * Leaves out every statement the kept keys do not use, the ones that run when the file loads included. For a reader that takes some keys from a file written for another reader, whose globals it may lack.
-   */
+  /** Leaves out every statement the kept keys do not use, the ones that run when the file loads included. For a reader that takes some keys from a file written for another reader, whose globals it may lack. */
   keysOnly?: boolean
 }
 
@@ -107,7 +105,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
   // 1. `bindings`: what declares each droppable top-level name, and `roots`: the statements that always stay.
   const bindings = new Map<string, Binding[]>()
   const roots: (TopLevel | Part)[] = []
-  /** With `keysOnly`, the statements that declare nothing at the top level: nothing can reference them. */
+  // With `keysOnly`, the statements that declare nothing at the top level: nothing can reference them.
   const effects: TopLevel[] = []
   let defaultExport: ExportDefaultDeclaration | undefined
 
@@ -147,9 +145,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
     }
 
     if (!keysOnly) {
-      /**
-       * Only what runs nothing when the file loads may leave: a function, by declaration or as a variable's value. An export may have other readers.
-       */
+      // Only what runs nothing when the file loads may leave: a function, by declaration or as a variable's value. An export may have other readers.
       if (statement.type === 'FunctionDeclaration' && statement.id) {
         bind(statement.id.name, { statement })
       } else if (statement.type === 'VariableDeclaration' && statement.declarations.every(isLazy)) {
@@ -208,7 +204,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
     // `bindings` holds only what may leave: the file may declare the name another way.
     const local = name === undefined ? null : scope.getDeclaration(name)
     const isGlobal = declared.length === 0 && !local
-    /** What each import of the callee names: an export, and its module. */
+    // What each import of the callee names: an export, and its module.
     const origins = declared.map(({ statement, part }) =>
       statement.type === 'ImportDeclaration' && part?.type === 'ImportSpecifier'
         ? { name: getName(part.imported), source: statement.source.value }
@@ -249,7 +245,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
       return fail(`\`${name}\` is now \`${helper.name}\`: rename it`, call.start)
     }
 
-    /** The callee's name where it comes from: its own for a global, the export's for an import. */
+    // The callee's name where it comes from: its own for a global, the export's for an import.
     const original = isGlobal ? name : origins.every(Boolean) ? origins[0]?.name : undefined
     const elsewhere = misplaced.find(
       ({ names }) => !isHelper && original !== undefined && names.includes(original),
@@ -429,9 +425,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
   // 5. The output, and `removed`: every range of the file it leaves out.
   const output = new MagicString(code)
   const removed: Span[] = []
-  /**
-   * Whether the last statement that stays has no `;` of its own: the one after it may have been what ended it.
-   */
+  // Whether the last statement that stays has no `;` of its own: the one after it may have been what ended it.
   let isOpen = false
 
   for (const [index, statement] of body.entries()) {
@@ -457,9 +451,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
         continue
       }
 
-      /**
-       * Under `verbatimModuleSyntax`, an import left with inline types alone still loads its module. As a type import, it loads nothing.
-       */
+      // Under `verbatimModuleSyntax`, an import left with inline types alone still loads its module. As a type import, it loads nothing.
       const isTypeOnly = specifiers.every(
         (specifier) => specifier.type === 'ImportSpecifier' && specifier.importKind === 'type',
       )
@@ -631,9 +623,7 @@ function dropProperties(literal: ObjectExpression, keep: (key: string) => boolea
   return dropListItems(literal.properties, dropped, literal.start + 1, literal.end - 1)
 }
 
-/**
- * The edits that remove the dropped items of a comma-separated list between `start` and `end`, with the commas and comments around them.
- */
+/** The edits that remove the dropped items of a comma-separated list between `start` and `end`, with the commas and comments around them. */
 function dropListItems(items: Span[], dropped: boolean[], start: number, end: number): Edit[] {
   const edits: Edit[] = []
 

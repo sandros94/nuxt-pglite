@@ -31,16 +31,12 @@ export default defineConfig<ConfigOptions>({
         nuxt: {
           rootDir,
           dev: true,
-          /**
-           * The dev server runs in a temporary build directory. Its types go next to it: written to the fixture's `.nuxt`, they would point the generated `tsconfig`s at a directory removed after the run.
-           */
+          // The dev server runs in a temporary build directory. Its types go next to it: written to the fixture's `.nuxt`, they would point the generated `tsconfig`s at a directory removed after the run.
           nuxtConfig: { typesDir: join(rootDir, '.nuxt/test/types') },
         },
       },
     },
-    /**
-     * Dev servers started together race for the ports of Vite and of DevTools, and the loser's dock fails. Each project with one therefore runs after the one before it.
-     */
+    // Dev servers started together race for the ports of Vite and of DevTools, and the loser's dock fails. Each project with one therefore runs after the one before it.
     devtools('devtools', 'devtools.test.ts', './test/fixtures/basic', { after: 'dev' }),
     devtools('devtools-nitro3', 'devtools.test.ts', './test/fixtures/nitro3', {
       after: 'devtools',

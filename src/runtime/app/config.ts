@@ -10,26 +10,20 @@ import type {
 declare global {
   // oxlint-disable-next-line typescript/no-namespace -- an interface the module augments, as `NodeJS.ProcessEnv` is
   namespace NuxtPGlite {
-    /**
-     * Where the in-browser instance runs. Left empty, it runs in a worker. With `pglite.app.worker` off, the module declares `worker: false` here, which types the instance as a `PGlite` in the tab.
-     */
+    /** Where the in-browser instance runs. Left empty, it runs in a worker. With `pglite.app.worker` off, the module declares `worker: false` here, which types the instance as a `PGlite` in the tab. */
     // oxlint-disable-next-line typescript/no-empty-object-type
     interface App {}
   }
 }
 
-/**
- * The type of the in-browser instance a config creates in the tab, without a worker. `extensions` and `mainThreadExtensions` both add their namespaces.
- */
+/** The type of the in-browser instance a config creates in the tab, without a worker. `extensions` and `mainThreadExtensions` both add their namespaces. */
 export type MainThreadInstanceFor<
   C extends { extensions?: Extensions; mainThreadExtensions?: Extensions },
 > = PGlite &
   PGliteInterfaceExtensions<C['extensions']> &
   PGliteInterfaceExtensions<C['mainThreadExtensions']>
 
-/**
- * The type of the in-browser instance a config creates: a `PGliteWorker` with the namespaces of its `mainThreadExtensions`. With `pglite.app.worker` off it is a `PGlite` in the tab, with the namespaces of its `extensions` too.
- */
+/** The type of the in-browser instance a config creates: a `PGliteWorker` with the namespaces of its `mainThreadExtensions`. With `pglite.app.worker` off it is a `PGlite` in the tab, with the namespaces of its `extensions` too. */
 export type PGliteAppInstanceFor<
   C extends { extensions?: Extensions; mainThreadExtensions?: Extensions },
 > = NuxtPGlite.App extends { worker: false } ? MainThreadInstanceFor<C> : PGliteWorkerInstanceFor<C>

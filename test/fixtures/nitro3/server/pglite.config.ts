@@ -1,6 +1,4 @@
-/**
- * An extension from the PGlite package and one from a package of its own. Both load a bundle from a file next to their code.
- */
+// An extension from the PGlite package and one from a package of its own. Both load a bundle from a file next to their code.
 import { citext } from '@electric-sql/pglite/contrib/citext'
 import { vector } from '@electric-sql/pglite-pgvector'
 

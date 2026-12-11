@@ -22,9 +22,7 @@ const CONFIG_NAME = 'pglite.config'
 
 const TARGET_ID = /^(?:\/@fs)?(?<file>[^?]+)\?pglite-config=(?<target>\w+)&lang\.\w+$/
 
-/**
- * Keeps the file's own path, so relative imports and `import.meta.url` still resolve. Ends with `&lang.<ext>` because a server build can pick the files it strips TypeScript from by the id's ending.
- */
+/** Keeps the file's own path, so relative imports and `import.meta.url` still resolve. Ends with `&lang.<ext>` because a server build can pick the files it strips TypeScript from by the id's ending. */
 export function configId(file: string, target: ConfigTarget): string {
   return `${file}?pglite-config=${target}&lang.${file.split('.').pop()}`
 }
@@ -143,9 +141,7 @@ export async function setupConfig(
   return files
 }
 
-/**
- * Restarts Nuxt when a config file appears or disappears. Also restarts it when the server's file changes while `restartOnServerChange` is set. The caller sets it for something that holds an instance for the whole run, which no bundler rebuilds.
- */
+/** Restarts Nuxt when a config file appears or disappears. Also restarts it when the server's file changes while `restartOnServerChange` is set. The caller sets it for something that holds an instance for the whole run, which no bundler rebuilds. */
 export function watchConfigFiles(
   nuxt: Nuxt,
   files: ConfigFiles,
@@ -205,9 +201,7 @@ const configPlugin = createUnplugin(({ files, refused, ...env }: ConfigPluginOpt
   const isRefused = (id: string): boolean => id.split('?', 1)[0] === refused?.file
   let viteRoot: string | undefined
 
-  /**
-   * Vite names a file inside its root by the path from that root, and a file outside it under `/@fs`, which `parseConfigId()` leaves out.
-   */
+  // Vite names a file inside its root by the path from that root, and a file outside it under `/@fs`, which `parseConfigId()` leaves out.
   const findConfig = (id: string): { file: string; target: ConfigTarget } | undefined => {
     const parsed = parseConfigId(id)
     const file = parsed && files[parsed.target]

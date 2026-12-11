@@ -4,9 +4,7 @@ import { describeInstance, runAction, runQuery } from '../../core/actions'
 import { resolveServerConfig, usePGlite } from '../utils/pglite'
 import { devSecret } from '#pglite/server-config'
 
-/**
- * Answers only the Nuxt process, which presents the secret of this `nuxt dev` start. `GET` describes the instance, `POST { query }` runs SQL, `POST { action }` runs a server action.
- */
+/** Answers only the Nuxt process, which presents the secret of this `nuxt dev` start. `GET` describes the instance, `POST { query }` runs SQL, `POST { action }` runs a server action. */
 export default defineEventHandler(async (event) => {
   // Compares every character, so the time it takes does not tell how much of a guess matched.
   const expected = `Bearer ${devSecret}`

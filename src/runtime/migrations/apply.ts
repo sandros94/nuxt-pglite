@@ -26,9 +26,7 @@ export interface ApplyMigrationsOptions {
    */
   digests?: boolean | string
 
-  /**
-   * Applies the migrations up to and including this one. Give its full name, or the part before an `_`, such as a drizzle-kit timestamp.
-   */
+  /** Applies the migrations up to and including this one. Give its full name, or the part before an `_`, such as a drizzle-kit timestamp. */
   target?: string
 
   /**
@@ -41,16 +39,12 @@ export interface ApplyMigrationsOptions {
 const DEFAULT_TABLE = 'netlify.migrations'
 const DEFAULT_DIGEST_TABLE = 'nuxt_pglite.migration_digest'
 
-/**
- * Lowercase only: names are quoted, so a mixed-case one would name a different table from the same text unquoted in SQL.
- */
+/** Lowercase only: names are quoted, so a mixed-case one would name a different table from the same text unquoted in SQL. */
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/
 
 const SILENT: MigrationLogger = { info: () => {}, warn: () => {} }
 
-/**
- * Serialises appliers on the same database, whatever their tables: the first 8 bytes of sha256('nuxt-pglite:migrations'), as a signed bigint. Taken per transaction, and reentrant within PGlite's single session.
- */
+/** Serialises appliers on the same database, whatever their tables: the first 8 bytes of sha256('nuxt-pglite:migrations'), as a signed bigint. Taken per transaction, and reentrant within PGlite's single session. */
 const LOCK = `SELECT pg_advisory_xact_lock(5111100116632684462)`
 
 interface Table {
