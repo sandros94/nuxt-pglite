@@ -62,7 +62,7 @@ export type ConfigTarget = (typeof CONFIG_TARGETS)[number]
  * does not read, without the override `env` does not select, and without the
  * imports and functions only those used. A build also leaves out
  * `devtoolsActions`, which run from `nuxt dev` alone. Without `env`, both
- * overrides stay, and `resolveEnvConfig()` picks one at runtime.
+ * overrides stay, and `resolvePGliteConfig()` picks one at runtime.
  *
  * @throws {Error} When the default export cannot be read key by key, or on a
  * key the file does not take.
@@ -80,7 +80,7 @@ export function transformConfig(
     ...options,
     keep: (key) => keep(key) && !(isBuild && key === 'devtoolsActions'),
     refuse: (key) => refuseConfigKey(key, side),
-    // Matches the choice `resolveEnvConfig()` makes at runtime.
+    // Matches the choice `resolvePGliteConfig()` makes at runtime.
     override: env && (env.dev ? '$development' : '$production'),
   })
 }

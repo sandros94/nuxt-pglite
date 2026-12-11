@@ -10,7 +10,7 @@ import { Client } from 'pg'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 
-import { definePGliteServerConfig } from '../../../src/runtime/core/config'
+import { definePGliteServerConfig, resolvePGliteConfig } from '../../../src/runtime/core/config'
 import { createTestDatabase, loadPGliteConfig } from '../../../src/runtime/testing'
 import type { TestDatabase } from '../../../src/runtime/testing'
 import { loadNuxtTestOptions } from '../../../src/runtime/testing/nuxt'
@@ -313,7 +313,7 @@ describe('createTestDatabase', () => {
     ).rejects.toThrow(/A hook read `runtimeConfig`/)
   })
 
-  it('applies neither override', async () => {
+  it('applies neither override, and the one a resolved config already holds', async () => {
     const overrides = definePGliteServerConfig({
       init: (pg) => pg.exec('CREATE TABLE base (id int)'),
       $development: { init: (pg) => pg.exec('CREATE TABLE development (id int)') },
@@ -323,8 +323,12 @@ describe('createTestDatabase', () => {
     const { exec } = standInForPGlite()
 
     await createTestDatabase({ config: overrides })
+    await createTestDatabase({ config: resolvePGliteConfig(overrides, { dev: true }) })
 
-    expect(exec.mock.calls).toEqual([['CREATE TABLE base (id int)']])
+    expect(exec.mock.calls).toEqual([
+      ['CREATE TABLE base (id int)'],
+      ['CREATE TABLE development (id int)'],
+    ])
   })
 
   it('creates the instance with the plain `options`, but for their `dataDir`', async () => {
@@ -464,9 +468,9 @@ describe('loadNuxtTestOptions', () => {
     const path = join(directory, 'pglite.config.ts')
     await writeFile(
       path,
-      `import { resolveEnvConfig } from '#pglite/core'
+      `import { resolvePGliteConfig } from '#pglite/core'
        import { applyMigrations } from '#pglite/migrations'
-       export default definePGliteServerConfig({ init: () => [resolveEnvConfig.name, applyMigrations.name] })`,
+       export default definePGliteServerConfig({ init: () => [resolvePGliteConfig.name, applyMigrations.name] })`,
     )
 
     try {
@@ -474,7 +478,7 @@ describe('loadNuxtTestOptions', () => {
       const loaded = await loadPGliteConfig(path, { alias })
 
       // @ts-expect-error -- the hook of this file takes no argument
-      expect(loaded.init?.()).toEqual(['resolveEnvConfig', 'applyMigrations'])
+      expect(loaded.init?.()).toEqual(['resolvePGliteConfig', 'applyMigrations'])
     } finally {
       await rm(directory, { recursive: true, force: true })
     }

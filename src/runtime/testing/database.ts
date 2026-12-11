@@ -44,12 +44,12 @@ export interface TestDatabaseOptions<E extends Extensions = {}> {
    * @example
    * ```ts
    * // With the `$development` override, for its seed
-   * import { resolveEnvConfig } from 'nuxt-pglite/core'
+   * import { resolvePGliteConfig } from 'nuxt-pglite/core'
    * import { loadPGliteConfig } from 'nuxt-pglite/testing'
    *
    * const config = await loadPGliteConfig('server/pglite.config')
    *
-   * await createTestDatabase({ config: resolveEnvConfig(config, { dev: true }) })
+   * await createTestDatabase({ config: resolvePGliteConfig(config, { dev: true }) })
    * ```
    */
   config?: PGliteServerConfig<E> | string

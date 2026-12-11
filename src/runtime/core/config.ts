@@ -554,31 +554,6 @@ export function refuseConfigKey(key: string, side: PGliteConfigSide): string | u
   return undefined
 }
 
-/**
- * Applies the `$development` or `$production` override that matches `env`, and
- * removes the two keys. Without `env`, only removes them. The override's keys
- * replace the config's keys, without a deep merge.
- *
- * @example
- * ```ts
- * import { resolveEnvConfig } from 'nuxt-pglite/core'
- *
- * const seed = () => {}
- * const config = resolveEnvConfig({ init: undefined, $development: { init: seed } }, { dev: true })
- * // { init: seed }
- * ```
- */
-export function resolveEnvConfig<C extends object>(
-  config: C & EnvOverrides<C>,
-  env?: PGliteEnv,
-): C {
-  const override = env && (env.dev ? config.$development : config.$production)
-  const resolved: C & EnvOverrides<C> = { ...config, ...override }
-  delete resolved.$development
-  delete resolved.$production
-  return resolved
-}
-
 /** Options of `resolvePGliteConfig()`. `O` is the type of the plain options the instance takes. */
 export interface ResolvePGliteConfigOptions<
   O = SerializablePGliteOptions,
@@ -618,9 +593,10 @@ export function resolvePGliteConfig(
   config: object | undefined,
   { options, dev }: ResolvePGliteConfigOptions<object> = {},
 ): object {
-  const own = resolveEnvConfig(config ?? {}, dev === undefined ? undefined : { dev })
+  const { $development, $production, ...own }: EnvOverrides<object> = config ?? {}
+  const override = dev === undefined ? undefined : dev ? $development : $production
 
-  return { ...options, ...own }
+  return { ...options, ...own, ...override }
 }
 
 const NO_RUNTIME_CONFIG =

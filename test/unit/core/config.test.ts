@@ -6,7 +6,6 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   definePGliteAppConfig,
   definePGliteServerConfig,
-  resolveEnvConfig,
   resolvePGliteConfig,
 } from '../../../src/runtime/core'
 import type {
@@ -132,23 +131,6 @@ describe('definePGliteAppConfig', () => {
   })
 })
 
-describe('resolveEnvConfig', () => {
-  const config = { init, $development: { init: seed }, $production: { dispose: seed } }
-
-  it('applies the override `dev` selects and drops both keys', () => {
-    expect(resolveEnvConfig(config, { dev: true })).toEqual({ init: seed })
-    expect(resolveEnvConfig(config, { dev: false })).toEqual({ init, dispose: seed })
-  })
-
-  it('applies no override without an environment', () => {
-    expect(resolveEnvConfig(config)).toEqual({ init })
-  })
-
-  it('leaves a config without overrides as it is', () => {
-    expect(resolveEnvConfig({ init }, { dev: true })).toEqual({ init })
-  })
-})
-
 describe('resolvePGliteConfig', () => {
   const config = definePGliteServerConfig({
     extensions: { live },
@@ -171,6 +153,10 @@ describe('resolvePGliteConfig', () => {
 
   it('applies no override without `dev`', () => {
     expect(resolvePGliteConfig(config)).toEqual({ extensions: { live }, init })
+  })
+
+  it('leaves a config without overrides as it is', () => {
+    expect(resolvePGliteConfig({ init }, { dev: true })).toEqual({ init })
   })
 
   it("replaces `extensions` with the override's, which may load more", () => {

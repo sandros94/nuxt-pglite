@@ -2,12 +2,7 @@
  * `nuxt-pglite/core`: the config helpers and the instance provider, usable
  * outside Nuxt and in the browser.
  */
-export {
-  definePGliteAppConfig,
-  definePGliteServerConfig,
-  resolveEnvConfig,
-  resolvePGliteConfig,
-} from './config'
+export { definePGliteAppConfig, definePGliteServerConfig, resolvePGliteConfig } from './config'
 export type {
   EnvOverrides,
   PGliteAppAction,
