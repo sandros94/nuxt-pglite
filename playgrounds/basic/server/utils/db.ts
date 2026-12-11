@@ -6,11 +6,7 @@ import * as schema from '../database/schema'
 
 import { usePGlite } from '#pglite/server'
 
-/**
- * `DATABASE_URL` is set by the development socket in `nuxt dev` and by the
- * environment in production, so the same driver code runs against PGlite and
- * against a real Postgres. Without it the embedded instance is used instead.
- */
+/** `DATABASE_URL` comes from the development socket in `nuxt dev` and from the environment in production. */
 async function createDB() {
   const url = process.env.DATABASE_URL
   if (url) {
@@ -21,10 +17,8 @@ async function createDB() {
 
 let db: ReturnType<typeof createDB> | undefined
 
-/** One instance per process, so that the `pg` pool is shared between requests. */
 export function useDB() {
   db ??= createDB().catch((error: unknown) => {
-    // Let the next call retry rather than caching the failure.
     db = undefined
     throw error
   })

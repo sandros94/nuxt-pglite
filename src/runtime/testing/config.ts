@@ -2,50 +2,52 @@ import { stat } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
 import { createJiti } from 'jiti'
 
+import { importServerConfig } from '../config/load'
 import type { PGliteConfig } from '../core/config'
-import { resolveEnvConfig } from '../core/kind'
-import { importServerConfig } from '../core/load'
 
-/** How the module resolves `$development` / `$production` / `$test` while testing: `$test` applies. */
-export const TEST_ENV = { dev: false, test: true }
-
-// The extensions `pglite.server.config` may leave out, in the order the module
-// tries them (Nuxt's default `extensions`), after the path as given. Not
-// imported from `@nuxt/kit`, which this entry does not depend on.
+/** Nuxt's default `extensions`, in order. Not imported from `@nuxt/kit`, which this entry does not depend on. */
 const EXTENSIONS = ['', '.mjs', '.js', '.cjs', '.mts', '.ts', '.cts', '.tsx', '.jsx']
 
+/** Options of `loadPGliteConfig()`. */
 export interface LoadPGliteConfigOptions {
-  /**
-   * Import aliases the file may use (`~~`, `#pglite/*`, …), as `nuxt.options.alias`
-   * holds them: name to absolute path.
-   */
+  /** Import aliases the config file uses, such as `~~` or `#shared`: name to absolute path, as in `nuxt.options.alias`. */
   alias?: Record<string, string>
 
   /**
-   * The directory a relative `path` resolves from: the app's root, as
-   * `nuxt.options.rootDir` holds it.
+   * The directory a relative `path` resolves from: the app's root.
    * @default process.cwd()
    */
   rootDir?: string
 }
 
 /**
- * Loads the app's server config file (`server/pglite.config.ts`) as the
- * module does: relative to `rootDir`, extension optional, with
- * `definePGliteServerConfig` available as a global, and with the `$test`
- * overrides applied. The file is imported through jiti, so TypeScript works
- * on any runtime, and `alias` resolves the imports the app's aliases would.
+ * Loads the server instance's config file and returns what it exports, its `$development` and `$production` overrides included.
+ *
+ * `path` resolves from `rootDir`, with or without extension. The file may use `definePGliteServerConfig` without importing it, and TypeScript loads on any runtime.
+ *
+ * @throws {Error} When no file exists at `path`, or the file holds a key it does not take, such as `dataDir`.
+ *
+ * @example
+ * ```ts
+ * import { createPGliteProvider, resolvePGliteConfig } from 'nuxt-pglite/core'
+ * import { loadPGliteConfig } from 'nuxt-pglite/testing'
+ *
+ * const config = await loadPGliteConfig('server/pglite.config')
+ * const pglite = createPGliteProvider(
+ *   resolvePGliteConfig(config, { options: { dataDir: 'memory://' } }),
+ * )
+ * const pg = await pglite.use()
+ * ```
  */
 export async function loadPGliteConfig(
   path: string,
   { alias, rootDir = process.cwd() }: LoadPGliteConfigOptions = {},
 ): Promise<PGliteConfig> {
   const file = await findConfigFile(isAbsolute(path) ? path : resolve(rootDir, path))
-  // Uncached: a file edited between two loads in the same process (a watch
-  // run) is read again rather than handed back as it was.
+  // Uncached: what the file imports is read again when edited between two loads in the same process (a watch run).
   const jiti = createJiti(rootDir, { alias, moduleCache: false })
-  const config = await importServerConfig(file, (target) => jiti.import(target))
-  return resolveEnvConfig(config, TEST_ENV)
+
+  return importServerConfig(file, jiti)
 }
 
 async function findConfigFile(path: string): Promise<string> {

@@ -2,20 +2,16 @@ import { access, lstat, readdir, rm } from 'node:fs/promises'
 import { join, resolve } from 'pathe'
 import type { PGlite } from '@electric-sql/pglite'
 
-import type { PGliteConfig } from './runtime/core/config'
+import type { PGliteHookContext, ResolvedPGliteConfig } from './runtime/core/config'
 import { createInstance } from './runtime/core/instance'
 import type { PGliteClass } from './runtime/core/instance'
-import { hostDataDir } from './utils/data-dir'
+import { toHostDataDir } from './runtime/core/data-dir'
 
-/**
- * Recreates the instance from an empty data directory, `init` included:
- * `release` lets go of the current instance, closing it, then the directory
- * is removed. An in-memory database is simply recreated; a data directory
- * that is neither is refused before anything is released.
- */
+/** Calls `release`, deletes the data directory and creates a new instance, throwing before `release` when the directory is not safe to delete. */
 export async function resetInstance(
   PGlite: PGliteClass,
-  config: PGliteConfig,
+  config: ResolvedPGliteConfig,
+  context: PGliteHookContext,
   release: () => Promise<void>,
 ): Promise<PGlite> {
   const dataDir = await removableDataDir(config.dataDir)
@@ -23,21 +19,15 @@ export async function resetInstance(
   if (dataDir) {
     await rm(dataDir, { recursive: true, force: true })
   }
-  return createInstance(PGlite, config)
+  return createInstance(PGlite, config, context)
 }
 
-/**
- * The directory to remove, `undefined` when there is none (in memory, or not
- * created yet). Refuses a browser filesystem and a directory that does not
- * look like PGlite's, so that a mistyped `dataDir` never deletes unrelated
- * files.
- */
+/** Throws for a directory that does not look like PGlite's, so a mistyped `dataDir` never deletes unrelated files. */
 async function removableDataDir(dataDir: string | undefined): Promise<string | undefined> {
-  // In memory: nothing to remove, recreating the instance empties it.
   if (!dataDir || dataDir.startsWith('memory://')) {
     return undefined
   }
-  const path = hostDataDir(dataDir)
+  const path = toHostDataDir(dataDir)
   if (!path) {
     throw new Error(
       `The database is not stored on disk (\`dataDir\`: ${dataDir}), so it cannot be reset here.`,
@@ -51,8 +41,7 @@ async function removableDataDir(dataDir: string | undefined): Promise<string | u
   if (!stats.isDirectory()) {
     throw new Error(`${directory} is not a directory, so it is not reset.`)
   }
-  // Every Postgres data directory has this file; an empty one is left over
-  // from a failed creation.
+  // Every Postgres data directory has `PG_VERSION`. An empty directory is what a failed creation leaves.
   const isPGlite = await access(join(directory, 'PG_VERSION')).then(
     () => true,
     () => false,

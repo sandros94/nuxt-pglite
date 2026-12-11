@@ -6,6 +6,10 @@ export default defineNuxtConfig({
 
   modules: [PGlite],
 
+  runtimeConfig: {
+    greeting: 'from nuxt.config',
+  },
+
   pglite: {
     server: {
       options: { dataDir: 'memory://' },

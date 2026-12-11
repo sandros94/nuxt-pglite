@@ -1,7 +1,5 @@
-// The subset of the PostgreSQL wire protocol (v3) the server needs. Pure functions, no I/O.
 // https://www.postgresql.org/docs/current/protocol-message-formats.html
 
-// Byte1 identifiers of the messages the server inspects or builds.
 export const FrontendMessage = {
   Bind: 0x42, // 'B'
   Close: 0x43, // 'C'
@@ -30,15 +28,13 @@ const SSL_REQUEST_CODE = 80877103
 const GSSENC_REQUEST_CODE = 80877104
 const CANCEL_REQUEST_CODE = 80877102
 
-// Postgres refuses startup packets longer than this (MAX_STARTUP_PACKET_LENGTH).
+// Postgres refuses startup packets longer than this.
 const MAX_STARTUP_PACKET_LENGTH = 10000
 
-// `Int32(length) | Int32(code) | Int32(process id) | Int32(secret key)`: the
-// keys of protocol 3.0 are 4 bytes long.
+/** `Int32(length) | Int32(code) | Int32(process id) | Int32(secret key)`, as the keys of protocol 3.0 are 4 bytes long. */
 const CANCEL_REQUEST_LENGTH = 16
 
-// Kind byte of Describe and Close for a prepared statement, as opposed to a
-// portal ('P').
+// Kind byte of Describe and Close for a prepared statement, as opposed to a portal ('P').
 const STATEMENT_KIND = 0x53 // 'S'
 
 // ReadyForQuery status: idle, in a transaction block, or in a failed one.
@@ -46,16 +42,25 @@ export type TransactionStatus = 'I' | 'T' | 'E'
 
 const TRANSACTION_STATUS: Record<number, TransactionStatus> = { 0x49: 'I', 0x54: 'T', 0x45: 'E' }
 
-// Packets received before the handshake completes, the only ones without a
-// leading type byte.
+/** Packets received before the handshake completes, the only ones without a leading type byte. */
 export type StartupPacket =
   | { kind: 'ssl-request' }
   | { kind: 'gssenc-request' }
   | { kind: 'cancel-request'; processId: number; secretKey: number }
   | { kind: 'startup'; protocolVersion: number }
 
-// Bytes that cannot be framed as protocol messages. SQLSTATE 08P01
-// (protocol_violation).
+/**
+ * Thrown for bytes that break the Postgres wire protocol. The socket server ends the connection with its `code`, SQLSTATE 08P01 (`protocol_violation`).
+ *
+ * @example
+ * ```ts
+ * import { ProtocolError } from 'nuxt-pglite/socket'
+ *
+ * if (error instanceof ProtocolError) {
+ *   console.warn(`${error.code}: ${error.message}`)
+ * }
+ * ```
+ */
 export class ProtocolError extends Error {
   readonly code = '08P01'
 
@@ -109,8 +114,7 @@ function int32(value: number): Uint8Array {
   return bytes
 }
 
-// `Byte1(type) | Int32(length) | body`, where `length` includes itself but not
-// the type byte.
+/** `Byte1(type) | Int32(length) | body`, where `length` includes itself but not the type byte. */
 function buildMessage(type: number, ...body: Uint8Array[]): Uint8Array {
   const payload = concatBytes(...body)
   const message = new Uint8Array(5 + payload.length)
@@ -122,8 +126,7 @@ function buildMessage(type: number, ...body: Uint8Array[]): Uint8Array {
   return message
 }
 
-// Reads the first startup-phase packet (`Int32(length) | Int32(code) | ...`)
-// off `buffer`, or undefined until it has fully arrived.
+// `Int32(length) | Int32(code) | ...`. Undefined until the packet has fully arrived.
 export function readStartupPacket(
   buffer: Uint8Array,
 ): { packet: StartupPacket; length: number } | undefined {
@@ -166,8 +169,7 @@ export function readStartupPacket(
   }
 }
 
-// Splits the complete frontend messages off the front of `buffer`. `rest` is
-// prepended to the next chunk read from the socket.
+// Prepend `rest` to the next chunk read from the socket.
 export function splitMessages(buffer: Uint8Array): { messages: Uint8Array[]; rest: Uint8Array } {
   const messages: Uint8Array[] = []
   let offset = 0
@@ -175,7 +177,7 @@ export function splitMessages(buffer: Uint8Array): { messages: Uint8Array[]; res
   while (buffer.length - offset >= 5) {
     const length = readInt32(buffer, offset + 1)
 
-    // Postgres caps a message at 1 GiB; beyond that the length is garbage.
+    // Postgres caps a message at 1 GiB. Beyond that the length is garbage.
     if (length < 4 || length > MAX_MESSAGE_LENGTH) {
       throw new ProtocolError(
         `Invalid length ${String(length)} for message type 0x${readUint8(buffer, offset).toString(16)}.`,
@@ -195,7 +197,6 @@ export function splitMessages(buffer: Uint8Array): { messages: Uint8Array[]; res
   return { messages, rest: buffer.subarray(offset) }
 }
 
-// Yields the bounds of each backend message in a raw response.
 function* backendMessages(
   response: Uint8Array,
 ): Generator<{ type: number; start: number; end: number }> {
@@ -213,9 +214,7 @@ function* backendMessages(
   }
 }
 
-// Status of the last ReadyForQuery in `response`, or undefined when there is
-// none (the backend is still mid-pipeline, e.g. a Parse not yet followed by
-// Sync).
+// Undefined when there is no ReadyForQuery: the backend is mid-pipeline.
 export function lastReadyForQueryStatus(response: Uint8Array): TransactionStatus | undefined {
   let status: TransactionStatus | undefined
 
@@ -228,7 +227,6 @@ export function lastReadyForQueryStatus(response: Uint8Array): TransactionStatus
   return status
 }
 
-// Whether the response carries an ErrorResponse, i.e. the statement failed.
 export function hasErrorResponse(response: Uint8Array): boolean {
   for (const { type } of backendMessages(response)) {
     if (type === BackendMessage.ErrorResponse) {
@@ -239,7 +237,6 @@ export function hasErrorResponse(response: Uint8Array): boolean {
   return false
 }
 
-// The SQL of a Query message, or of a Parse message (after the statement name).
 export function readQueryText(message: Uint8Array): string | undefined {
   let start: number
 
@@ -264,7 +261,6 @@ export function readQueryText(message: Uint8Array): string | undefined {
   return end === -1 ? undefined : new TextDecoder().decode(message.subarray(start, end))
 }
 
-// Replaces the SQL of a Query or Parse message, keeping everything else.
 export function replaceQueryText(message: Uint8Array, sql: string): Uint8Array {
   const start = message[0] === FrontendMessage.Query ? 5 : message.indexOf(0, 5) + 1
   const end = message.indexOf(0, start)
@@ -277,21 +273,18 @@ export function replaceQueryText(message: Uint8Array, sql: string): Uint8Array {
   )
 }
 
-// PGlite has no COPY-in: forwarding one spins its wasm backend forever and
-// takes the whole process with it.
+/** PGlite has no COPY-in: forwarding one spins its wasm backend forever and takes the whole process with it. */
 const COPY_FROM_STDIN = /^\s*COPY\b[\s\S]*\bFROM\s+STDIN\b/iu
 
 export function isCopyFromStdin(sql: string): boolean {
   return COPY_FROM_STDIN.test(sql)
 }
 
-// Raised in PGlite's place, so that the error and the transaction state it
-// leaves behind are the backend's own.
+/** Raised inside PGlite, so the error and the transaction state it leaves are the backend's own. */
 export const COPY_FROM_STDIN_REJECTION =
   "DO $$ BEGIN RAISE EXCEPTION 'COPY FROM STDIN is not supported by PGlite' USING ERRCODE = '0A000'; END $$"
 
-// Deallocates the prepared statements whose name starts with `prefix`, as
-// found when it runs, whichever messages created them.
+// Matches the statements by prefix when it runs, not when it is built.
 export function deallocateByPrefix(prefix: string): string {
   return `DO $$ DECLARE own text; BEGIN FOR own IN SELECT name FROM pg_prepared_statements WHERE starts_with(name, ${quoteLiteral(prefix)}) LOOP EXECUTE format('DEALLOCATE %I', own); END LOOP; END $$`
 }
@@ -299,10 +292,7 @@ export function deallocateByPrefix(prefix: string): string {
 const SQL_STATEMENT_NAME =
   /^(\s*(?:PREPARE|EXECUTE|DEALLOCATE(?:\s+PREPARE)?)\s+)("(?:[^"]|"")+"|[\p{L}_][\p{L}\p{N}_$]*)/iu
 
-// `PREPARE` / `EXECUTE` / `DEALLOCATE` share the prepared-statement namespace
-// with the protocol-level ones, so their names get the same prefix, and
-// `DEALLOCATE ALL` reaches only the statements with the prefix. The rest of
-// the SQL is kept.
+/** Prefixes the name in `PREPARE`, `EXECUTE` and `DEALLOCATE`, and limits `DEALLOCATE ALL` to the prefixed statements. */
 export function rewriteSqlStatementName(sql: string, prefix: string): string {
   const match = SQL_STATEMENT_NAME.exec(sql)
   if (!match) {
@@ -323,12 +313,11 @@ export function rewriteSqlStatementName(sql: string, prefix: string): string {
 
 export interface ListenStatement {
   kind: 'listen' | 'unlisten'
-  /** The channel, lower-cased unless quoted; `*` for `UNLISTEN *`. */
+  /** The channel, lower-cased unless quoted. `*` for `UNLISTEN *`. */
   channel: string
 }
 
-// Recognises a single LISTEN / UNLISTEN statement, the way drivers send it.
-// Multi-statement strings and statements built inside functions are not seen.
+/** A single LISTEN / UNLISTEN, as drivers send it. It does not recognise multi-statement strings or statements built inside functions. */
 export function parseListenStatement(sql: string): ListenStatement | undefined {
   const match =
     /^\s*(LISTEN|UNLISTEN)\s+("(?:[^"]|"")+"|[\p{L}_][\p{L}\p{N}_$]*|\*)\s*;?\s*$/iu.exec(sql)
@@ -353,7 +342,7 @@ export function quoteLiteral(value: string): string {
   return `'${value.replaceAll("'", "''")}'`
 }
 
-// Removes the NotificationResponse messages, which are broadcast separately.
+// The backend routes NotificationResponse messages separately.
 export function stripNotifications(response: Uint8Array): Uint8Array {
   const kept: Uint8Array[] = []
   let stripped = false
@@ -369,8 +358,6 @@ export function stripNotifications(response: Uint8Array): Uint8Array {
   return stripped ? concatBytes(...kept) : response
 }
 
-// Offset of the statement name in a frontend message, or undefined when it
-// references none.
 function statementNameOffset(message: Uint8Array): number | undefined {
   switch (message[0]) {
     case FrontendMessage.Parse:
@@ -401,9 +388,7 @@ function digest(bytes: Uint8Array): string {
   return hash.toString(16).padStart(16, '0')
 }
 
-// Prefixes the prepared-statement name in Parse, Bind, Describe ('S') and
-// Close ('S'). Other messages and the unnamed statement (empty name) pass
-// through.
+/** Covers Parse, Bind, Describe ('S') and Close ('S'). Other messages and the unnamed statement pass through. */
 export function rewriteStatementName(
   message: Uint8Array,
   { prefix }: { prefix: string },
@@ -420,8 +405,7 @@ export function rewriteStatementName(
     return message
   }
 
-  // Postgres keys statements on their first 63 bytes, so a long name is
-  // replaced by a digest to keep the prefix from colliding two of them.
+  // Postgres keys statements on their first 63 bytes: a long name becomes a digest, or the prefix could make two of them collide.
   const original = message.subarray(start, end)
   const name = concatBytes(
     textEncoder.encode(prefix),
@@ -457,8 +441,6 @@ function errorField(type: string, value: string): Uint8Array {
   return concatBytes(textEncoder.encode(type), cString(value))
 }
 
-// Fields: severity (S and V), SQLSTATE (C), message (M) and the optional hint
-// (H), then a null byte.
 export function buildErrorResponse({
   code,
   hint,

@@ -6,67 +6,81 @@ import type { MigrationExecutor } from './executor'
 import { digestMigration, readMigrations } from './files'
 import type { MigrationFile } from './files'
 
+/** Receives `applyMigrations()` messages. `console` fits. */
 export interface MigrationLogger {
   info(message: string): void
   warn(message: string): void
 }
 
+/** Options of `applyMigrations()`. */
 export interface ApplyMigrationsOptions {
   /**
-   * Table recording the applied migrations, `schema.table` or `table`. The
-   * default is the one Netlify Database applies its migrations with.
+   * Table that records the applied migrations, as `table` or `schema.table`, in lowercase. The default is the table Netlify Database uses.
    * @default 'netlify.migrations'
    */
   table?: string
 
   /**
-   * Table recording each applied migration's digest, to detect files edited
-   * or removed after they were applied; `false` disables the check.
+   * Table that records each applied migration's digest, to detect files edited or removed after they were applied. Pass `false` to skip the check, or a table name, as `table` or `schema.table`.
    * @default 'nuxt_pglite.migration_digest'
    */
   digests?: boolean | string
 
-  /**
-   * Applies the migrations up to and including this one: its full name, or
-   * the part before an `_` (e.g. a drizzle-kit timestamp).
-   */
+  /** Applies the migrations up to and including this one. Give its full name, or the part before an `_`, such as a drizzle-kit timestamp. */
   target?: string
 
-  /** Receives what was applied. Silent by default. */
+  /**
+   * Receives a message for each applied migration, and a warning when `applyMigrations()` records digests for migrations applied without one.
+   * @default silent
+   */
   logger?: MigrationLogger
 }
 
 const DEFAULT_TABLE = 'netlify.migrations'
 const DEFAULT_DIGEST_TABLE = 'nuxt_pglite.migration_digest'
 
-// Lowercase only: quoting keeps the name exactly as given, so a mixed-case one
-// would name another table than the same text written unquoted in SQL.
+/** Lowercase only: names are quoted, so a mixed-case one would name a different table from the same text unquoted in SQL. */
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/
 
 const SILENT: MigrationLogger = { info: () => {}, warn: () => {} }
 
-// Serialises appliers on the same database (two dev processes, a CI job and a
-// deploy, …), whatever their tables: the first 8 bytes of
-// sha256('nuxt-pglite:migrations'), as a signed bigint. Taken per transaction,
-// so it is released with it, and reentrant within PGlite's single session.
+/** Serialises appliers on the same database, whatever their tables: the first 8 bytes of sha256('nuxt-pglite:migrations'), as a signed bigint. Taken per transaction, and reentrant within PGlite's single session. */
 const LOCK = `SELECT pg_advisory_xact_lock(5111100116632684462)`
 
 interface Table {
   schema?: string
-  /** The quoted, possibly qualified name. */
+  /** Quoted, possibly schema-qualified. */
   sql: string
 }
 
 /**
- * Applies the migrations in `dir` not applied yet, in order, each in its own
- * transaction together with its tracking row, as Netlify Database does at
- * deploy time: a database brought up to the same files locally ends up with
- * the same schema and the same bookkeeping. Resolves with the names applied.
+ * Applies the migrations in `dir` that are not applied yet, in name order, as Netlify Database does at deploy time. Each runs in its own transaction with its tracking row. Resolves with the names it applied. See `readMigrations()` for the folder layout.
  *
- * Before anything runs, the applied migrations are checked against their
- * files: one edited or removed since throws a {@link MigrationDriftError}. A
- * failing migration throws a {@link MigrationError}, the ones after it do not
- * run.
+ * Concurrent calls on the same database, from several processes included, never apply a migration twice.
+ *
+ * @throws {MigrationDriftError} Before running anything, when an applied migration's file was edited or removed since.
+ * @throws {MigrationError} When a migration fails. The migrations after it do not run.
+ * @throws {Error} When `table` or `digests` is not a lowercase `table` or `schema.table`, or `target` matches no migration or several.
+ *
+ * @example
+ * ```ts
+ * // server/pglite.config.ts
+ * import { applyMigrations } from 'nuxt-pglite/migrations'
+ *
+ * export default definePGliteServerConfig({
+ *   $development: {
+ *     init: (pg) => applyMigrations(pg, 'server/database/migrations'),
+ *   },
+ * })
+ * ```
+ *
+ * @example
+ * ```ts
+ * await applyMigrations(pg, 'server/database/migrations', {
+ *   target: '20250101120000',
+ *   logger: console,
+ * })
+ * ```
  */
 export async function applyMigrations(
   executor: MigrationExecutor,
@@ -116,7 +130,6 @@ export async function applyMigrations(
   const applied = new Set(tracked.rows.map((row) => row.name))
   const pending = included.filter((name) => !applied.has(name))
 
-  // Applied files are read only to be checked.
   const needed = migrations.filter(({ name }) =>
     applied.has(name) ? !!digestTable : pending.includes(name),
   )
@@ -140,7 +153,6 @@ export async function applyMigrations(
     const text = sql.get(name) ?? ''
 
     try {
-      // One session: the statements of a transaction run one after the other.
       const ran = await executor.transaction(async (tx) => {
         await tx.exec(LOCK)
 
@@ -155,7 +167,7 @@ export async function applyMigrations(
         await tx.query(`INSERT INTO ${tracking.sql} (name) VALUES ($1)`, [name])
 
         if (digestTable) {
-          // A row left by a migration since untracked by hand is replaced.
+          // Replaces the row left by a migration that someone has since untracked by hand.
           await tx.query(
             `INSERT INTO ${digestTable.sql} (name, digest) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET digest = excluded.digest, recorded_at = now()`,
             [name, digestMigration(text)],
@@ -179,10 +191,7 @@ export async function applyMigrations(
   return done
 }
 
-/**
- * Compares the tables themselves, once created, rather than their spellings:
- * `public.migrations` and `migrations` may name the same one.
- */
+/** Compares the created tables, not their spellings: `public.migrations` and `migrations` may be the same. */
 async function assertDistinctTables(
   tx: Pick<MigrationExecutor, 'query'>,
   tracking: Table,
@@ -244,7 +253,7 @@ async function checkDrift({
     return
   }
 
-  // Applied before digests were recorded: the files are taken as they are now.
+  // Applied before digests were recorded, so the digests come from the files as they are now.
   await executor.query(
     `INSERT INTO ${digestTable.sql} (name, digest) SELECT * FROM unnest($1::text[], $2::text[]) ON CONFLICT (name) DO NOTHING`,
     [unrecorded.map((row) => row.name), unrecorded.map((row) => row.digest)],
@@ -254,7 +263,6 @@ async function checkDrift({
   )
 }
 
-/** The names of the migrations up to and including `target`, all without one. */
 function upTo(migrations: MigrationFile[], target: string | undefined): string[] {
   const names = migrations.map(({ name }) => name)
 

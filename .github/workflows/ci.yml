@@ -38,9 +38,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [unit, e2e, e2e-nitro3, browser]
-        # '0.5' is the version in the lockfile.
-        pglite: ['0.5', '0.6']
+        include:
+          - name: vitest
+            run: pnpm test
+          - name: browser
+            run: pnpm test:browser
+          # The lockfile holds PGlite 0.6. The oldest supported minor runs one
+          # app build, with a server instance and an extension.
+          - name: pglite-0.5
+            run: pnpm exec vitest run test/e2e/basic.test.ts
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -49,30 +55,30 @@ jobs:
         uses: ./.github/actions/setup
 
       # Extension packages require one exact PGlite version, so both are pinned.
-      - name: Switch to PGlite 0.6
-        if: matrix.pglite == '0.6'
+      - name: Switch to PGlite 0.5
+        if: matrix.name == 'pglite-0.5'
         run: |
-          yq -i '.overrides["@electric-sql/pglite"] = "0.6.1" | .overrides["@electric-sql/pglite-pgvector"] = "0.1.1"' pnpm-workspace.yaml
+          yq -i '.overrides["@electric-sql/pglite"] = "0.5.17" | .overrides["@electric-sql/pglite-pgvector"] = "0.0.18"' pnpm-workspace.yaml
           pnpm install --no-frozen-lockfile
 
       - name: Install Playwright browser
-        if: matrix.project == 'browser'
+        if: matrix.name == 'browser'
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Test ${{ matrix.project }} (PGlite ${{ matrix.pglite }})
+      - name: Test ${{ matrix.name }}
         id: test
         run: |
           set -o pipefail
-          pnpm test:${{ matrix.project }} 2>&1 | tee "/tmp/test-${{ matrix.project }}.log"
+          ${{ matrix.run }} 2>&1 | tee "/tmp/test-${{ matrix.name }}.log"
 
       - name: Test summary
         if: always()
         continue-on-error: true
         run: |
           {
-            echo "### ${{ matrix.project }} (PGlite ${{ matrix.pglite }}) — ${{ steps.test.outcome == 'success' && '✅ passed' || '❌ failed' }}"
+            echo "### ${{ matrix.name }} — ${{ steps.test.outcome == 'success' && '✅ passed' || '❌ failed' }}"
             echo '```'
-            tail -n 30 "/tmp/test-${{ matrix.project }}.log" | sed -E 's/\x1b\[[0-9;]*m//g'
+            tail -n 30 "/tmp/test-${{ matrix.name }}.log" | sed -E 's/\x1b\[[0-9;]*m//g'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

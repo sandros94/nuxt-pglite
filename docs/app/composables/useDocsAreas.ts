@@ -1,7 +1,6 @@
 import type { ContentNavigationItem } from '@nuxt/content'
 import type { NavigationMenuItem } from '@nuxt/ui'
 
-/** Whether `path` is `section` itself or one of its pages. */
 function isWithin(path: string, section: string): boolean {
   return path === section || path.startsWith(`${section}/`)
 }
@@ -12,10 +11,7 @@ function firstPage(item: ContentNavigationItem): string {
   return item.page === false && child ? firstPage(child) : item.path
 }
 
-/**
- * The top-level folders of the docs collection (Guide, Recipes, Reference),
- * each with its own sidebar. `area` is the one the route is in.
- */
+/** The top-level folders of the docs collection (Guide, Recipes, Reference), each with its own sidebar. `area` is the one the route is in. */
 export function useDocsAreas() {
   const navigation = inject<Ref<ContentNavigationItem[] | null | undefined>>('navigation')
   const route = useRoute()

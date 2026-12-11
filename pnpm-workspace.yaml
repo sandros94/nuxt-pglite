@@ -4,29 +4,34 @@ packages:
   - test/fixtures/*
 
 catalog:
-  '@electric-sql/pglite': npm:@electric-sql/pglite@^0.5.13
-  "@electric-sql/pglite-pgvector": npm:@electric-sql/pglite-pgvector@^0.0.15
-  "@types/pg": npm:@types/pg@^8.23.1
-  drizzle-kit: npm:drizzle-kit@1.0.0-rc.5
-  drizzle-orm: npm:drizzle-orm@1.0.0-rc.5
-  nitro: npm:nitro@^3.0.261103-rc
-  nitropack: npm:nitropack@2.14.0
-  nuxt: npm:nuxt@^4.7.1
-  pg: npm:pg@^8.23.1
-  vue: npm:vue@^3.5.46
+  '@electric-sql/pglite': ^0.6.3
+  '@nuxt/devtools': ^4.3.0
+  "@electric-sql/pglite-pgvector": ^0.1.3
+  "@types/pg": ^8.23.1
+  drizzle-kit: 1.0.0-rc.6
+  drizzle-orm: 1.0.0-rc.6
+  nitro: ^3.0.261211-rc
+  nitropack: 2.14.0
+  nuxt: ^4.7.1
+  pg: ^8.23.1
+  vue: ^3.5.47
 
 overrides:
   # docs: 2.2.0's `strong` handler recurses forever under remark-mdc 3.11
   # (every `**bold**`), which breaks the llms-full.txt prerender.
-  mdast-util-to-markdown: 2.2.1
+  mdast-util-to-markdown: 2.2.6
+  # Type checks run on tsgo, behind the `typescript` API that `vue-tsc` builds on.
+  typescript: npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
 
 minimumReleaseAgeStrict: true
 
 minimumReleaseAgeExclude:
+  - 'h3'
   - 'nitro'
   - 'nuxt'
   - 'nuxt-nightly'
   - '@nuxt/*'
+  - 'srvx'
 
 allowBuilds:
   '@parcel/watcher': false
@@ -39,3 +44,14 @@ allowBuilds:
   ssh2: false
   vue-demi: false
   workerd: false
+
+permissions:
+  '@vitejs/devtools-kit':
+    skills: false
+  drizzle-kit:
+    skills: false
+  nuxt-og-image:
+    skills: false
+
+patchedDependencies:
+  '@nuxt/module-builder@1.0.4': patches/@nuxt__module-builder@1.0.4.patch

@@ -1,60 +1,99 @@
-/** What the provider needs from an instance: PGlite and PGliteWorker both qualify. */
-export interface Closable {
+import { createHookContext } from './config'
+import type { PGliteHooks, PGliteRuntimeConfig } from './config'
+
+/** What a provider needs from an instance. `PGlite` and `PGliteWorker` both fit. */
+export interface PGliteClosable {
   readonly closed: boolean
   close(): Promise<void>
 }
 
-export interface PGliteProvider<T extends Closable> {
+/**
+ * Holds one instance, created on the first `use()`. `createPGliteProvider()` returns one.
+ *
+ * @example
+ * ```ts
+ * import { createPGliteProvider } from 'nuxt-pglite/core'
+ *
+ * const pglite = createPGliteProvider({ dataDir: 'memory://' })
+ * const pg = await pglite.use()
+ * if (pglite.instance) {
+ *   await pglite.close()
+ * }
+ * ```
+ */
+export interface PGliteProvider<T extends PGliteClosable> {
   /**
-   * The instance, created on first use. Concurrent callers share the same
-   * creation, and a closed instance is replaced on the next use.
+   * Returns the instance, creating it on the first call. Concurrent calls share one creation. Once the instance is closed, the next call creates a new one. When creation or `init` fails, the call rejects and the next one tries again.
+   *
+   * @throws {Error} Rejects when called from inside `init` with an `initScope` set.
    */
   use(): Promise<T>
 
-  /** The instance if it has been created and is still open. */
+  /** The instance when it is created and open, otherwise `undefined`. Never creates it. */
   readonly instance: T | undefined
 
-  /** Closes the current instance, if any. A later `use()` creates a new one. */
+  /** Runs `dispose` and closes the instance. Waits for a creation in progress and closes that instance too. Does nothing without an instance. The next `use()` creates a new one. Rejects when called from inside `init` with an `initScope` set. */
   close(): Promise<void>
 }
 
-/** How an instance is created and prepared; the shape a config is turned into. */
-export interface PGliteProviderOptions<T extends Closable> {
-  /** Creates and readies the instance. */
-  create: () => Promise<T>
-
-  /** Runs once per created instance, before it is handed out. */
-  init?: (pg: T) => unknown
-
-  /** Runs before an instance is closed through the provider. */
-  dispose?: (pg: T) => unknown
-
-  /**
-   * Tracks the asynchronous extent of `init`, so that `use()` called from
-   * inside it fails instead of waiting for itself. Needs an async-context
-   * primitive, which is why it is supplied by the runtime (`AsyncLocalStorage`
-   * on the server) rather than built in.
-   */
-  initScope?: InitScope
-}
-
-export interface InitScope {
-  run<R>(fn: () => Promise<R>): Promise<R>
-  active(): boolean
+/** What `createPGliteProvider()` takes from its host, whichever way the instance is created. */
+export interface PGliteProviderHostOptions {
+  /** Makes `use()` and `close()` reject when called from inside `init`. Without it, such a call waits for `init`, which waits for the call, and never resolves. See {@link PGliteInitScope}. */
+  initScope?: PGliteInitScope
+  /** Returns what `init` and `dispose` receive as `runtimeConfig`. Called each time a hook reads it. Without it, a hook that reads `runtimeConfig` throws. */
+  runtimeConfig?: () => PGliteRuntimeConfig
 }
 
 /**
- * Holds a single lazily created instance: PGlite allows one instance per data
- * directory, so everything in a process has to share it. Imports no engine,
- * so the browser's main thread, whose instance lives in a worker, can use it
- * without bundling one.
+ * Options of `createPGliteProvider()` when you create the instance yourself: `create`, the `init` and `dispose` hooks, and what the host provides.
+ *
+ * @example
+ * ```ts
+ * import { PGliteWorker } from '@electric-sql/pglite/worker'
+ * import { createPGliteProvider } from 'nuxt-pglite/core'
+ *
+ * const pglite = createPGliteProvider({
+ *   create: () => PGliteWorker.create(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })),
+ *   init: (pg) => pg.exec('CREATE TABLE IF NOT EXISTS items (id serial PRIMARY KEY)'),
+ * })
+ * ```
  */
-export function createInstanceProvider<T extends Closable>({
+export interface PGliteProviderOptions<T extends PGliteClosable>
+  extends PGliteHooks<T>, PGliteProviderHostOptions {
+  /** Creates the instance. */
+  create: () => Promise<T>
+}
+
+/**
+ * Tells whether code runs inside `init`. Implement it with an async-context primitive such as `AsyncLocalStorage`.
+ *
+ * @example
+ * ```ts
+ * import { AsyncLocalStorage } from 'node:async_hooks'
+ * import type { PGliteInitScope } from 'nuxt-pglite/core'
+ *
+ * const storage = new AsyncLocalStorage<true>()
+ * const initScope: PGliteInitScope = {
+ *   run: (fn) => storage.run(true, fn),
+ *   active: () => storage.getStore() === true,
+ * }
+ * ```
+ */
+export interface PGliteInitScope {
+  /** Runs `fn`, marking everything it calls as inside `init`. */
+  run<R>(fn: () => Promise<R>): Promise<R>
+  /** Whether the caller runs inside `run()`. */
+  active(): boolean
+}
+
+export function createInstanceProvider<T extends PGliteClosable>({
   create,
   init,
   dispose,
   initScope,
+  runtimeConfig,
 }: PGliteProviderOptions<T>): PGliteProvider<T> {
+  const context = createHookContext(runtimeConfig)
   let instance: T | undefined
   let pending: Promise<T> | undefined
   let closing: Promise<void> | undefined
@@ -63,23 +102,23 @@ export function createInstanceProvider<T extends Closable>({
     const pg = await create()
     try {
       if (init) {
-        await (initScope ? initScope.run(() => Promise.resolve(init(pg))) : init(pg))
+        await (initScope
+          ? initScope.run(() => Promise.resolve(init(pg, context)))
+          : init(pg, context))
       }
     } catch (error) {
-      await pg.close()
+      await pg.close().catch(() => {})
       throw error
     }
     instance = pg
     return pg
   }
 
-  // Synchronous up to the creation, so that a close() issued right after
-  // use() sees the creation in flight.
+  // Keep synchronous until `pending` is set: a close() right after use() must see the creation in flight.
   const acquire = (): Promise<T> => {
     if (instance && !instance.closed) {
       return Promise.resolve(instance)
     }
-    // A failed creation must not stick: the next use() retries.
     pending ??= open().finally(() => {
       pending = undefined
     })
@@ -94,22 +133,20 @@ export function createInstanceProvider<T extends Closable>({
         ),
       )
     }
-    // A close in progress finishes first, so the caller never gets the
-    // instance being closed.
-    return closing ? closing.then(acquire) : acquire()
+    return closing ? closing.then(acquire, acquire) : acquire()
   }
 
   const close = async (): Promise<void> => {
-    const pg = instance ?? (await pending?.catch(() => undefined))
+    // An instance closed behind the provider's back may have a replacement on its way.
+    const current = instance && !instance.closed ? instance : undefined
+    const pg = current ?? (await pending?.catch(() => undefined))
     if (!pg || pg.closed) {
       instance = undefined
       return
     }
     try {
-      await dispose?.(pg)
+      await dispose?.(pg, context)
     } finally {
-      // The instance goes away whatever dispose did: a failing dispose must
-      // not leave it open and unreachable.
       instance = undefined
       await pg.close()
     }
@@ -121,6 +158,14 @@ export function createInstanceProvider<T extends Closable>({
     },
     use,
     close: () => {
+      if (initScope?.active()) {
+        return Promise.reject(
+          new Error(
+            '[nuxt-pglite] The instance is still initialising: inside init(), throw to have it closed instead of calling close().',
+          ),
+        )
+      }
+
       closing ??= close().finally(() => {
         closing = undefined
       })

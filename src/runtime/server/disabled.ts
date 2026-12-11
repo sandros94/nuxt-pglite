@@ -1,10 +1,7 @@
-/**
- * What `#pglite/server` resolves to while `pglite.server` is disabled: the
- * same names, no PGlite behind them, so a stray import fails with a pointer
- * instead of pulling the engine into the bundle.
- */
-export { definePGliteConfig as definePGliteServerConfig } from '../core/config'
-export type { PGliteConfig, PGliteInstanceFor, PGliteServerAction } from '../core/config'
+/** `#pglite/server` while `pglite.server` is disabled: `usePGlite()` rejects. */
+
+/** The type of the server instance: there is none while the server side is disabled. */
+export type PGliteServerInstance = never
 
 const message =
   '[nuxt-pglite] `pglite.server` is disabled: `usePGlite()` has no instance. Enable it, or connect to `useRuntimeConfig().pglite.url` if you are using the development socket.'

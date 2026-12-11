@@ -1,16 +1,28 @@
-/** An applied migration that no longer matches its file. */
+/** An applied migration whose file was edited or removed since. */
 export interface MigrationDrift {
   name: string
   reason: 'edited' | 'removed'
 }
 
 /**
- * A migration that failed. Its transaction was rolled back, so neither its
- * statements nor its tracking row are in the database, and the migrations
- * after it were not run.
+ * Thrown by `applyMigrations()` when a migration fails. Its transaction was rolled back, so none of its statements and no tracking row are in the database. The migrations after it did not run. `cause` holds the database error.
+ *
+ * @example
+ * ```ts
+ * import { applyMigrations, MigrationError } from 'nuxt-pglite/migrations'
+ *
+ * try {
+ *   await applyMigrations(pg, 'server/database/migrations')
+ * } catch (error) {
+ *   if (error instanceof MigrationError) {
+ *     console.error(`Fix ${error.migration}:`, error.cause)
+ *   }
+ *   throw error
+ * }
+ * ```
  */
 export class MigrationError extends Error {
-  /** Name of the migration that failed (`name` is the error's own). */
+  /** Name of the migration that failed. */
   readonly migration: string
 
   constructor(migration: string, options: { cause: unknown }) {
@@ -23,11 +35,24 @@ export class MigrationError extends Error {
 }
 
 /**
- * Applied migrations whose files were edited or removed since. A migration
- * runs once, so the database no longer matches the files: deployed, the same
- * files would build another schema. Thrown before any migration runs.
+ * Thrown by `applyMigrations()`, before any migration runs, when applied migrations were edited or removed since. Applied migrations never run again, so the database no longer matches the files. Reset the local database to apply the current files, or restore the original files.
+ *
+ * @example
+ * ```ts
+ * import { applyMigrations, MigrationDriftError } from 'nuxt-pglite/migrations'
+ *
+ * try {
+ *   await applyMigrations(pg, 'server/database/migrations')
+ * } catch (error) {
+ *   if (error instanceof MigrationDriftError) {
+ *     for (const { name, reason } of error.details) console.warn(`${name}: ${reason}`)
+ *   }
+ *   throw error
+ * }
+ * ```
  */
 export class MigrationDriftError extends Error {
+  /** Each drifted migration, with whether its file was `edited` or `removed`. */
   readonly details: MigrationDrift[]
 
   constructor(details: MigrationDrift[]) {

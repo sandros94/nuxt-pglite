@@ -3,27 +3,22 @@ import { connect as connectSocket } from 'node:net'
 
 import { PGlite } from '@electric-sql/pglite'
 import { Client } from 'pg'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { createPGliteSocketServer } from '../../../src/runtime/socket'
 import type { PGliteSocketServer } from '../../../src/runtime/socket'
 
 const servers: PGliteSocketServer[] = []
-const instances: PGlite[] = []
+let db: PGlite
+let replacement: PGlite
 
 const listen = async (
-  db: PGlite | null,
+  served: PGlite | null,
   options?: Parameters<typeof createPGliteSocketServer>[1],
 ) => {
-  const server = createPGliteSocketServer(db, options)
+  const server = createPGliteSocketServer(served, options)
   servers.push(server)
   return server.listen()
-}
-
-const open = () => {
-  const db = new PGlite()
-  instances.push(db)
-  return db
 }
 
 const connect = async (server: PGliteSocketServer) => {
@@ -33,11 +28,23 @@ const connect = async (server: PGliteSocketServer) => {
   return client
 }
 
+beforeAll(() => {
+  db = new PGlite()
+  replacement = new PGlite()
+})
+
+// The tests share their instances: creating one costs far more than emptying `db`.
+beforeEach(async () => {
+  await db.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+})
+
 afterEach(async () => {
   await Promise.all(servers.map((server) => server.close()))
-  await Promise.all(instances.map((db) => db.close()))
   servers.length = 0
-  instances.length = 0
+})
+
+afterAll(async () => {
+  await Promise.all([db.close(), replacement.close()])
 })
 
 describe('a refusing socket server', () => {
@@ -58,15 +65,14 @@ describe('a refusing socket server', () => {
 
     await expect(connect(server)).rejects.toMatchObject({ code: '57P03' })
 
-    await server.serve(open())
+    await server.serve(db)
     const client = await connect(server)
     expect((await client.query('SELECT 1 AS v')).rows).toEqual([{ v: 1 }])
     await client.end()
   })
 
   it('disconnects the clients of a refused instance, then serves a new one at the same URL', async () => {
-    const first = open()
-    const server = await listen(first)
+    const server = await listen(db)
     const { url } = server
     const client = await connect(server)
     await client.query('CREATE TABLE swap_test (id int)')
@@ -79,9 +85,9 @@ describe('a refusing socket server', () => {
       message: 'PGlite is not ready: the database is being reset',
     })
     // Left open for its owner.
-    expect(first.closed).toBe(false)
+    expect(db.closed).toBe(false)
 
-    await server.serve(open())
+    await server.serve(replacement)
     expect(server.url).toBe(url)
     const next = await connect(server)
     await expect(next.query('SELECT * FROM swap_test')).rejects.toMatchObject({ code: '42P01' })
@@ -98,7 +104,7 @@ describe('a refusing socket server', () => {
     const socket = connectSocket(address.port, address.host)
     try {
       await once(socket, 'connect')
-      await server.serve(open())
+      await server.serve(db)
 
       const startup = Buffer.concat([Buffer.alloc(8), Buffer.from('user\0postgres\0\0')])
       startup.writeInt32BE(startup.length, 0)
@@ -114,7 +120,6 @@ describe('a refusing socket server', () => {
   })
 
   it('frees the room of the clients a refusal disconnects', async () => {
-    const db = open()
     const server = await listen(db, { maxConnections: 1 })
     await connect(server)
 

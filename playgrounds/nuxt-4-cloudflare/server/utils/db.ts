@@ -20,14 +20,9 @@ declare module 'nuxt/schema' {
 let pool: DB | undefined
 let env: Promise<Partial<Cloudflare.Env> | undefined> | undefined
 
-/**
- * A client for this request only: Workers refuse a socket opened by another
- * request, and Hyperdrive pools the connections to the database. Workers
- * close the socket once the request is over.
- */
+/** A client per request: Workers refuse a socket opened by another request. Hyperdrive pools the connections, and Workers close the socket when the request ends. */
 async function connectRequest() {
-  // `cloudflare:workers` is a builtin on Workers and unresolvable on Node,
-  // where a `node-server` build reads `DATABASE_URL` instead.
+  // `cloudflare:workers` is a builtin on Workers and unresolvable on Node, where a `node-server` build reads `DATABASE_URL` instead.
   env ??= import('cloudflare:workers').then(
     (m) => m.env,
     () => undefined,
@@ -41,10 +36,6 @@ async function connectRequest() {
   return connect(client)
 }
 
-/**
- * Drizzle over a pool on `DATABASE_URL` in development (the socket's, unless
- * already set), and over a client per request, cached on the event, in production.
- */
 export async function useDB(event: Pick<RequestEvent, 'context'>): Promise<DB> {
   if (import.meta.dev) {
     const url = process.env.DATABASE_URL
