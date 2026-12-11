@@ -10,7 +10,7 @@ import type {
 import type { SocketEnv } from './runtime/socket/env'
 import type { SocketProvider } from './runtime/socket/providers'
 
-export type { PGliteAction, PGliteActionInfo, PGliteActionSide } from './runtime/core/actions'
+export type { PGliteAction } from './runtime/core/actions'
 export type { PGliteAppAction, PGliteAppActionContext } from './runtime/app/config'
 export type {
   SerializablePGliteOptions,

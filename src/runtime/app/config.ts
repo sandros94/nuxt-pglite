@@ -84,7 +84,10 @@ export interface PGliteAppActionContext<M extends Extensions = {}, E extends Ext
   pg: PGliteAppInstanceFor<{ extensions?: E; mainThreadExtensions?: M }>
 }
 
-/** An action that runs against the in-browser instance. See {@link ResolvedPGliteWorkerConfig.devtoolsActions}. */
+/**
+ * An action that runs in the tab against the in-browser instance, listed in
+ * the `devtoolsActions` of the app's `pglite.config.ts`.
+ */
 export type PGliteAppAction<M extends Extensions = {}, E extends Extensions = {}> = PGliteAction<
   PGliteAppActionContext<M, E>
 >

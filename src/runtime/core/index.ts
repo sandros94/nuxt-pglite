@@ -19,7 +19,7 @@ export type {
   SerializablePGliteOptions,
   SerializablePGliteWorkerOptions,
 } from './config'
-export type { PGliteAction, PGliteActionInfo, PGliteActionSide } from './actions'
+export type { PGliteAction } from './actions'
 export { createPGliteProvider } from './provider'
 export type {
   Closable,

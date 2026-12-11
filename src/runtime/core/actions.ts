@@ -1,21 +1,20 @@
 import type { PGliteInterface, Results } from '@electric-sql/pglite'
 
 /**
- * A named task you run on demand from the PGlite tab of Nuxt DevTools or the
- * `nuxt dev` terminal picker, such as seeding or a CLI. `run` receives a
- * context that depends on where the action is declared:
- *
- * - `devtoolsActions` in a `pglite.config.ts`: `{ pg }`, the instance of that file.
- * - `pglite.socket.devtoolsActions` in `nuxt.config`: a `PGliteSocketActionContext`.
+ * A named task to run on demand, such as seeding. `run` receives the context
+ * of what holds the action: `{ pg }` for the `devtoolsActions` of a config.
+ * In a Nuxt app, the PGlite tab of Nuxt DevTools and the `nuxt dev` terminal
+ * picker list the actions and run them.
  *
  * The value `run` returns shows as the result, converted to JSON. A thrown
  * error shows as a failure.
  *
  * @example
  * ```ts
- * import type { PGliteServerAction } from 'nuxt-pglite'
+ * import type { PGlite } from '@electric-sql/pglite'
+ * import type { PGliteAction } from 'nuxt-pglite/core'
  *
- * const seed: PGliteServerAction = {
+ * const seed: PGliteAction<{ pg: PGlite }> = {
  *   id: 'seed',
  *   label: 'Seed the items',
  *   description: 'Inserts three sample rows.',
@@ -25,7 +24,7 @@ import type { PGliteInterface, Results } from '@electric-sql/pglite'
  * ```
  */
 export interface PGliteAction<Ctx> {
-  /** Identifies the action. Must be unique among the actions of the same side. */
+  /** Identifies the action. Must be unique among the actions listed with it. */
   id: string
   /** Name shown in the list. Falls back to `id` when empty. */
   label: string
@@ -35,18 +34,13 @@ export interface PGliteAction<Ctx> {
   run(ctx: Ctx): unknown
 }
 
-/**
- * Where an action runs: `server` next to the server instance, `app` in the
- * app's browser tab, `socket` in the `nuxt dev` process next to the socket.
- */
-export type PGliteActionSide = 'server' | 'app' | 'socket'
-
-/** An action as DevTools lists it, without its `run`. */
+/** An action as a list shows it, without its `run`. */
 export interface PGliteActionInfo {
   id: string
   label: string
   description?: string
-  side: PGliteActionSide
+  /** Names the list the action belongs to, as its host labels it. */
+  side: string
 }
 
 export type PGliteActionOutcome = { ok: true; result: unknown } | { ok: false; error: string }
@@ -74,10 +68,10 @@ export type PGliteQueryOutcome =
   | { ok: true; results: PGliteQueryResult[] }
   | { ok: false; error: string }
 
-/** Lists the actions of one side, throwing on a missing or duplicate `id`. */
+/** Lists the actions `side` labels, throwing on a missing or duplicate `id`. */
 export function describeActions(
   actions: readonly PGliteAction<never>[] | undefined,
-  side: PGliteActionSide,
+  side: string,
 ): PGliteActionInfo[] {
   const seen = new Set<string>()
   return (actions ?? []).map(({ id, label, description }) => {
@@ -103,7 +97,7 @@ export function describeInstance(
     mainThreadExtensions?: object
     devtoolsActions?: readonly PGliteAction<never>[]
   },
-  side: 'server' | 'app',
+  side: string,
 ): PGliteInstanceInfo {
   const info: PGliteInstanceInfo = {
     extensions: [
@@ -121,7 +115,7 @@ export function describeInstance(
 /** Never rejects, and calls `context` only once the action is found. */
 export async function runAction<Ctx>(
   actions: readonly PGliteAction<Ctx>[] | undefined,
-  side: PGliteActionSide,
+  side: string,
   id: string,
   context: () => Ctx | Promise<Ctx>,
 ): Promise<PGliteActionOutcome> {

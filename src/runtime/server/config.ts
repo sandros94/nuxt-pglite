@@ -31,7 +31,24 @@ export interface PGliteServerActionContext<E extends Extensions = {}> {
   pg: PGliteInstanceFor<{ extensions?: E }>
 }
 
-/** An action that runs against the server instance. See {@link ResolvedPGliteConfig.devtoolsActions}. */
+/**
+ * An action that runs against the server instance, listed in the
+ * `devtoolsActions` of the server's `pglite.config.ts`. `E` is the type of
+ * the extensions its `run` uses on `pg`.
+ *
+ * @example
+ * ```ts
+ * import type { PGliteServerAction } from 'nuxt-pglite'
+ *
+ * const seed: PGliteServerAction = {
+ *   id: 'seed',
+ *   label: 'Seed the items',
+ *   description: 'Inserts three sample rows.',
+ *   run: async ({ pg }) =>
+ *     (await pg.query("INSERT INTO items (name) VALUES ('a'), ('b'), ('c')")).affectedRows,
+ * }
+ * ```
+ */
 export type PGliteServerAction<E extends Extensions = {}> = PGliteAction<
   PGliteServerActionContext<E>
 >
