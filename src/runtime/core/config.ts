@@ -111,6 +111,20 @@ export interface PGliteHookContext {
 }
 
 /**
+ * The hooks of an instance of type `I`. A config holds them, and so do the
+ * options of `createPGliteProvider()` when you create the instance yourself.
+ */
+export interface PGliteHooks<I> {
+  /**
+   * Runs once on each new instance, before it is handed out. If it throws,
+   * the instance closes and the error reaches the caller.
+   */
+  init?: (pg: I, context: PGliteHookContext) => unknown
+  /** Runs before the instance closes through its provider. The instance closes even when it throws. */
+  dispose?: (pg: I, context: PGliteHookContext) => unknown
+}
+
+/**
  * Environment overrides of a config. At most one applies, and its keys
  * replace the config's keys of the same name: an `init` in `$development`
  * replaces the config's `init`.

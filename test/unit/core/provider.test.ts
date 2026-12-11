@@ -11,7 +11,11 @@ import {
   definePGliteServerConfig,
   resolvePGliteConfig,
 } from '../../../src/runtime/core'
-import type { PGliteRuntimeConfig } from '../../../src/runtime/core'
+import type {
+  PGliteHookContext,
+  PGliteProvider,
+  PGliteRuntimeConfig,
+} from '../../../src/runtime/core'
 
 interface Fake {
   closed: boolean
@@ -136,7 +140,7 @@ describe('createPGliteProvider with { create, init }', () => {
 
     const second = await creating
     expect(second.closed).toBe(true)
-    expect(dispose).toHaveBeenCalledExactlyOnceWith(second)
+    expect(dispose).toHaveBeenCalledExactlyOnceWith(second, expect.anything())
     expect(provider.instance).toBeUndefined()
   })
 })
@@ -205,37 +209,62 @@ describe('createPGliteProvider with a config', () => {
 })
 
 describe('createPGliteProvider hook context', () => {
-  it('hands init and dispose the runtime config as it is when each runs', async () => {
-    const seen: unknown[] = []
-    let stage = 'starting'
-    const provider = createPGliteProvider(
-      {
-        dataDir: 'memory://',
-        init: (_pg, { runtimeConfig }) => {
-          seen.push(runtimeConfig)
+  interface Hooks {
+    init?: (pg: unknown, context: PGliteHookContext) => unknown
+    dispose?: (pg: unknown, context: PGliteHookContext) => unknown
+  }
+  type Provide = (
+    hooks: Hooks,
+    runtimeConfig?: () => PGliteRuntimeConfig,
+  ) => PGliteProvider<PGliteClosable>
+  type PGliteClosable = Pick<Fake, 'closed' | 'close'>
+
+  const forms: { form: string; provide: Provide }[] = [
+    {
+      form: 'a config',
+      provide: (hooks, runtimeConfig) =>
+        createPGliteProvider({ dataDir: 'memory://', ...hooks }, { runtimeConfig }),
+    },
+    {
+      form: '{ create }',
+      provide: (hooks, runtimeConfig) =>
+        createPGliteProvider({ create: async () => fakeInstance(), ...hooks, runtimeConfig }),
+    },
+  ]
+
+  it.each(forms)(
+    'hands the hooks of $form the runtime config as it is when each runs',
+    async ({ provide }) => {
+      const seen: unknown[] = []
+      let stage = 'starting'
+      const provider = provide(
+        {
+          init: (_pg, { runtimeConfig }) => {
+            seen.push(runtimeConfig)
+          },
+          dispose: (_pg, { runtimeConfig }) => {
+            seen.push(runtimeConfig)
+          },
         },
-        dispose: (_pg, { runtimeConfig }) => {
-          seen.push(runtimeConfig)
-        },
-      },
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- typed as a Nuxt app's here, where the module's own types are in reach
-      { runtimeConfig: () => ({ stage }) as object as PGliteRuntimeConfig },
-    )
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- typed as a Nuxt app's here, where the module's own types are in reach
+        () => ({ stage }) as object as PGliteRuntimeConfig,
+      )
 
-    await provider.use()
-    stage = 'stopping'
-    await provider.close()
-    expect(seen).toEqual([{ stage: 'starting' }, { stage: 'stopping' }])
-  })
+      await provider.use()
+      stage = 'stopping'
+      await provider.close()
+      expect(seen).toEqual([{ stage: 'starting' }, { stage: 'stopping' }])
+    },
+  )
 
-  it('fails a hook that reads a runtime config nothing provides', async () => {
-    const provider = createPGliteProvider({
-      dataDir: 'memory://',
-      init: (_pg, { runtimeConfig }) => runtimeConfig,
-    })
+  it.each(forms)(
+    'fails a hook of $form that reads a runtime config nothing provides',
+    async ({ provide }) => {
+      const provider = provide({ init: (_pg, { runtimeConfig }) => runtimeConfig })
 
-    await expect(provider.use()).rejects.toThrow(/A hook read `runtimeConfig`/)
-  })
+      await expect(provider.use()).rejects.toThrow(/A hook read `runtimeConfig`/)
+    },
+  )
 })
 
 describe('createPGliteProvider edge cases', () => {

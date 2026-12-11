@@ -1,22 +1,14 @@
 import type { Extensions } from '@electric-sql/pglite'
 
-import { createHookContext } from './config'
-import type { PGliteInstanceFor, PGliteRuntimeConfig, ResolvedPGliteServerConfig } from './config'
+import type { PGliteInstanceFor, ResolvedPGliteServerConfig } from './config'
 import { createInstanceProvider } from './holder'
-import type { Closable, InitScope, PGliteProvider, PGliteProviderOptions } from './holder'
+import type {
+  Closable,
+  PGliteProvider,
+  PGliteProviderConfigOptions,
+  PGliteProviderOptions,
+} from './holder'
 import { createPGlite } from './instance'
-
-/** Options of `createPGliteProvider()` when it takes an instance config. */
-export interface PGliteProviderConfigOptions {
-  /** Makes `use()` and `close()` reject when called from inside `init`. See {@link InitScope}. */
-  initScope?: InitScope
-  /**
-   * Returns what `init` and `dispose` receive as `runtimeConfig`. Called each
-   * time a hook reads it. Without it, a hook that reads `runtimeConfig`
-   * throws.
-   */
-  runtimeConfig?: () => PGliteRuntimeConfig
-}
 
 /**
  * Creates a provider that holds one PGlite instance, created on the first
@@ -26,7 +18,11 @@ export interface PGliteProviderConfigOptions {
  * - Pass a server instance config to create the instance with
  *   `PGlite.create()`, running its `init` and `dispose`. The provider first
  *   creates the missing parent directories of an on-disk `dataDir`.
- * - Pass `{ create, init?, dispose? }` to create the instance yourself.
+ * - Pass `{ create, init?, dispose? }` to create the instance yourself, with
+ *   `runtimeConfig` and `initScope` next to them.
+ *
+ * Either way, `init` and `dispose` receive the instance and a context that
+ * holds `runtimeConfig`.
  *
  * @example
  * ```ts
@@ -73,18 +69,16 @@ export function createPGliteProvider(
 
 function fromConfig<E extends Extensions>(
   config: ResolvedPGliteServerConfig<E>,
-  { initScope, runtimeConfig }: PGliteProviderConfigOptions,
+  options: PGliteProviderConfigOptions,
 ): PGliteProviderOptions<PGliteInstanceFor<ResolvedPGliteServerConfig<E>>> {
-  const { init, dispose } = config
-  const context = createHookContext(runtimeConfig)
   return {
+    ...options,
     create: async () => {
       // Dynamic: importing `nuxt-pglite/core` must not load the engine, an optional peer.
       const { PGlite } = await import('@electric-sql/pglite')
       return createPGlite(PGlite, config)
     },
-    init: init && ((pg) => init(pg, context)),
-    dispose: dispose && ((pg) => dispose(pg, context)),
-    initScope,
+    init: config.init,
+    dispose: config.dispose,
   }
 }

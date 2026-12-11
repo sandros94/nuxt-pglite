@@ -1,3 +1,6 @@
+import { createHookContext } from './config'
+import type { PGliteHooks, PGliteRuntimeConfig } from './config'
+
 /** What a provider needs from an instance. `PGlite` and `PGliteWorker` both fit. */
 export interface Closable {
   readonly closed: boolean
@@ -42,8 +45,25 @@ export interface PGliteProvider<T extends Closable> {
   close(): Promise<void>
 }
 
+/** What `createPGliteProvider()` takes from its host, whichever way the instance is created. */
+export interface PGliteProviderConfigOptions {
+  /**
+   * Makes `use()` and `close()` reject when called from inside `init`. Without
+   * it, such a call waits for `init`, which waits for the call, and never
+   * resolves. See {@link InitScope}.
+   */
+  initScope?: InitScope
+  /**
+   * Returns what `init` and `dispose` receive as `runtimeConfig`. Called each
+   * time a hook reads it. Without it, a hook that reads `runtimeConfig`
+   * throws.
+   */
+  runtimeConfig?: () => PGliteRuntimeConfig
+}
+
 /**
- * Options of `createPGliteProvider()` when you create the instance yourself.
+ * Options of `createPGliteProvider()` when you create the instance yourself:
+ * `create`, the `init` and `dispose` hooks, and what the host provides.
  *
  * @example
  * ```ts
@@ -56,22 +76,10 @@ export interface PGliteProvider<T extends Closable> {
  * })
  * ```
  */
-export interface PGliteProviderOptions<T extends Closable> {
+export interface PGliteProviderOptions<T extends Closable>
+  extends PGliteHooks<T>, PGliteProviderConfigOptions {
   /** Creates the instance. */
   create: () => Promise<T>
-
-  /** Runs once on each new instance, before `use()` returns it. If it throws, the provider closes the instance. */
-  init?: (pg: T) => unknown
-
-  /** Runs before `close()` closes the instance. The instance closes even when it throws. */
-  dispose?: (pg: T) => unknown
-
-  /**
-   * Makes `use()` and `close()` reject when called from inside `init`. Without
-   * it, such a call waits for `init`, which waits for the call, and never
-   * resolves.
-   */
-  initScope?: InitScope
 }
 
 /**
@@ -102,7 +110,9 @@ export function createInstanceProvider<T extends Closable>({
   init,
   dispose,
   initScope,
+  runtimeConfig,
 }: PGliteProviderOptions<T>): PGliteProvider<T> {
+  const context = createHookContext(runtimeConfig)
   let instance: T | undefined
   let pending: Promise<T> | undefined
   let closing: Promise<void> | undefined
@@ -111,7 +121,9 @@ export function createInstanceProvider<T extends Closable>({
     const pg = await create()
     try {
       if (init) {
-        await (initScope ? initScope.run(() => Promise.resolve(init(pg))) : init(pg))
+        await (initScope
+          ? initScope.run(() => Promise.resolve(init(pg, context)))
+          : init(pg, context))
       }
     } catch (error) {
       await pg.close().catch(() => {})
@@ -155,7 +167,7 @@ export function createInstanceProvider<T extends Closable>({
       return
     }
     try {
-      await dispose?.(pg)
+      await dispose?.(pg, context)
     } finally {
       instance = undefined
       await pg.close()

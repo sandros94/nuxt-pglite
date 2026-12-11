@@ -1,6 +1,5 @@
 import { createError, useRuntimeConfig } from '#imports'
 
-import { createHookContext } from '../core/config'
 import type { PGliteAppInstanceFor } from '../core/config'
 import { createInstanceProvider } from '../core/holder'
 import type { PGliteProvider } from '../core/holder'
@@ -10,13 +9,16 @@ import { createInstance } from '#pglite/app-instance'
 type Instance = PGliteAppInstanceFor<typeof config>
 
 function createProvider(): PGliteProvider<Instance> {
-  const { init, dispose } = config
-  const context = createHookContext(() => useRuntimeConfig())
-
+  /**
+   * What `createPGliteProvider({ create })` runs. Imported from its own file:
+   * the other form of that function prepares a directory on disk, which a
+   * browser build warns about.
+   */
   return createInstanceProvider({
     create: createInstance,
-    init: init && ((pg) => init(pg, context)),
-    dispose: dispose && ((pg) => dispose(pg, context)),
+    init: config.init,
+    dispose: config.dispose,
+    runtimeConfig: () => useRuntimeConfig(),
   })
 }
 
