@@ -140,6 +140,7 @@ describe('resolvePGliteConfig', () => {
 
   it('puts the plain options under the config, with the override `dev` selects', () => {
     const options = { dataDir: '.data/pglite', relaxedDurability: true }
+    const declared: PGliteConfig = { init }
 
     const development = resolvePGliteConfig(config, { options, dev: true })
     const production = resolvePGliteConfig(config, { options, dev: false })
@@ -148,6 +149,11 @@ describe('resolvePGliteConfig', () => {
     expect(production).toEqual({ ...options, extensions: { live }, init, dispose: seed })
     expectTypeOf(development.dataDir).toEqualTypeOf<string | undefined>()
     expectTypeOf(development.extensions).toEqualTypeOf<{ live: typeof live } | undefined>()
+
+    // @ts-expect-error -- `id` is an option of a worker instance
+    resolvePGliteConfig(config, { options: { id: 'tab' } })
+    // @ts-expect-error -- also for a config declared without the helper
+    resolvePGliteConfig(declared, { options: { id: 'tab' } })
   })
 
   it('applies no override without `dev`', () => {

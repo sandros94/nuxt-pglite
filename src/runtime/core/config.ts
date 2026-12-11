@@ -388,7 +388,8 @@ export interface ResolvePGliteConfigOptions<O = SerializablePGliteOptions> {
  * ```
  */
 export function resolvePGliteConfig<E extends Extensions = {}>(
-  config: PGliteConfig<E> | undefined,
+  // `never`: a worker config whose hooks take a `PGlite` is otherwise assignable to this one.
+  config: (PGliteConfig<E> & { mainThreadExtensions?: never }) | undefined,
   options?: ResolvePGliteConfigOptions,
 ): ResolvedPGliteConfig<E>
 export function resolvePGliteConfig<
@@ -396,7 +397,12 @@ export function resolvePGliteConfig<
   M extends Extensions = {},
   I = unknown,
 >(
-  config: PGliteWorkerConfig<E, M, I> | undefined,
+  // `never` on what a worker config leaves out: a `PGliteConfig` is otherwise assignable to it.
+  config:
+    | (PGliteWorkerConfig<E, M, I> & {
+        [K in Exclude<keyof PGliteWorkerOptions, keyof ResolvedPGliteWorkerConfig>]?: never
+      })
+    | undefined,
   options?: ResolvePGliteConfigOptions<SerializablePGliteWorkerOptions>,
 ): ResolvedPGliteWorkerConfig<E, M, I>
 export function resolvePGliteConfig(
