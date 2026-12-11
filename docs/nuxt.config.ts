@@ -136,7 +136,7 @@ export default defineNuxtConfig({
     // The areas without an index page open on their first page.
     '/recipes': { redirect: '/recipes/migrations' },
     '/reference': { redirect: '/reference/config-files' },
-    '/guide/migration': { redirect: '/guide/migration/from-v0-4' },
+    '/guide/migration': { redirect: '/guide/migration/from-v0.4' },
     // Where pages used to live.
     '/guide/client': { redirect: { to: '/guide/app', statusCode: 301 } },
     '/guide/client/**': { redirect: { to: '/guide/app/**', statusCode: 301 } },
