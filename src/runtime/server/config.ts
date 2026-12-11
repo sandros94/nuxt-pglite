@@ -71,6 +71,18 @@ export type ResolvedPGliteServerConfigOf<C> = C extends { extensions?: infer E e
  * The config takes no plain value such as `dataDir`. Set those in
  * `nuxt.config`, as `pglite.server.options`.
  *
+ * - In `init`, use the `pg` it receives: `usePGlite()` rejects there.
+ * - With the development socket on, list `nuxt-pglite` in `modules` after the
+ *   modules whose runtime config keys `init` reads.
+ * - Flush or clean up in `dispose`. It runs when the server shuts down and on
+ *   `pglite.close()`. The development socket closes its instance without
+ *   running it.
+ * - Put what only `nuxt dev` runs in `$development`, and what only a build
+ *   runs in `$production`. A build drops the other override, with the imports
+ *   only that override uses.
+ * - List the tasks to run from Nuxt DevTools or the `nuxt dev` terminal in
+ *   `devtoolsActions`. A build leaves them out.
+ *
  * @example
  * ```ts
  * // server/pglite.config.ts

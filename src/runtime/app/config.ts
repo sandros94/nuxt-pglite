@@ -114,6 +114,18 @@ export type PGliteAppAction<E extends Extensions = {}, M extends Extensions = {}
  * `definePGliteServerConfig()`, and plain values such as `dataDir` go in
  * `nuxt.config`, as `pglite.app.options`.
  *
+ * - In `init`, use the `pg` it receives: `usePGlite()` never resolves there.
+ * - Write `init` to run more than once (`IF NOT EXISTS`): each tab that
+ *   creates the instance runs it.
+ * - In `init` and `dispose`, read `runtimeConfig.public`: `runtimeConfig`
+ *   holds what Nuxt exposes in the browser.
+ * - Flush or clean up in `dispose`. It runs on `pglite.close()`.
+ * - Put what only `nuxt dev` runs in `$development`, and what only a build
+ *   runs in `$production`. A build drops the other override, with the imports
+ *   only that override uses.
+ * - List the tasks to run from Nuxt DevTools in `devtoolsActions`. They run in
+ *   the tab, and a build leaves them out.
+ *
  * @example
  * ```ts
  * // app/pglite.config.ts
