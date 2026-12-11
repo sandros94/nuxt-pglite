@@ -11,6 +11,7 @@ import {
 } from '../../../src/runtime/core/actions'
 import type { PGliteAction } from '../../../src/runtime/core/actions'
 import { definePGliteAppConfig } from '../../../src/runtime/app/config'
+import type { PGliteAppAction } from '../../../src/runtime/app/config'
 import { definePGliteServerConfig } from '../../../src/runtime/server/config'
 import type { PGliteServerAction } from '../../../src/runtime/server/config'
 import type { ModuleOptions } from '../../../src/types'
@@ -213,16 +214,29 @@ describe('action types', () => {
     })
   })
 
-  it('accepts an action written for fewer extensions', () => {
+  it("accepts an action written for fewer extensions, and keeps the config's own", () => {
     const plain: PGliteServerAction = {
       id: 'now',
       label: 'Now',
       run: ({ pg }) => pg.query('SELECT now()'),
     }
-    definePGliteServerConfig({ extensions: { live }, devtoolsActions: [plain] })
+    const leader: PGliteAppAction = {
+      id: 'leader',
+      label: 'Leader',
+      run: ({ pg }) => pg.isLeader,
+    }
+
+    definePGliteServerConfig({
+      extensions: { live },
+      devtoolsActions: [plain],
+      init: (pg) => {
+        expectTypeOf(pg.live).not.toBeAny()
+      },
+    })
     definePGliteAppConfig({
       mainThreadExtensions: { live },
       devtoolsActions: [
+        leader,
         {
           id: 'live',
           label: 'Live',
@@ -231,6 +245,9 @@ describe('action types', () => {
           },
         },
       ],
+      init: (pg) => {
+        expectTypeOf(pg.live).not.toBeAny()
+      },
     })
   })
 

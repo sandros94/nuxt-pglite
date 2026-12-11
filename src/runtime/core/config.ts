@@ -231,6 +231,7 @@ export type PGliteWorkerInstanceFor<C extends { mainThreadExtensions?: Extension
  */
 export interface ResolvedPGliteConfig<E extends Extensions = {}>
   extends PGliteOptions<E>, PGliteHooks<PGliteInstanceFor<{ extensions?: E }>> {
+  // `NoInfer`: an action typed for fewer extensions must not narrow the config's own.
   /**
    * Tasks to run on demand against this instance. Each `run` receives
    * `{ pg }`. In a Nuxt app the PGlite tab of Nuxt DevTools and the terminal
@@ -251,7 +252,7 @@ export interface ResolvedPGliteConfig<E extends Extensions = {}>
    * })
    * ```
    */
-  devtoolsActions?: PGliteAction<{ pg: PGliteInstanceFor<{ extensions?: E }> }>[]
+  devtoolsActions?: PGliteAction<{ pg: PGliteInstanceFor<{ extensions?: NoInfer<E> }> }>[]
 }
 
 type ConfigKeys<E extends Extensions> = Omit<
@@ -307,6 +308,7 @@ export interface ResolvedPGliteWorkerConfig<
   extensions?: E
   /** Extensions that add a namespace to the instance, such as `live` or `electricSync`. They load in the tab. */
   mainThreadExtensions?: M
+  // `NoInfer`, as in `ResolvedPGliteConfig`.
   /**
    * Tasks to run on demand against this instance. Each `run` receives
    * `{ pg }` and runs in the tab. In a Nuxt app the PGlite tab of Nuxt
@@ -327,7 +329,7 @@ export interface ResolvedPGliteWorkerConfig<
    * })
    * ```
    */
-  devtoolsActions?: PGliteAction<{ pg: I }>[]
+  devtoolsActions?: PGliteAction<{ pg: NoInfer<I> }>[]
 }
 
 type WorkerConfigKeys<E extends Extensions, M extends Extensions, I> = Omit<
