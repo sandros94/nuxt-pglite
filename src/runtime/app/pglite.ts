@@ -7,10 +7,7 @@ import config from '#pglite/app-config'
 import { createInstance } from '#pglite/app-instance'
 
 /**
- * The type of the in-browser instance, as `usePGlite()` returns it: a
- * `PGliteWorker` with the namespaces of the `mainThreadExtensions` in the
- * app's `pglite.config.ts`. With `pglite.app.worker` off it is a `PGlite`,
- * with the namespaces of its `extensions` too.
+ * The type of the in-browser instance, as `usePGlite()` returns it: a `PGliteWorker` with the namespaces of the `mainThreadExtensions` in the app's `pglite.config.ts`. With `pglite.app.worker` off it is a `PGlite`, with the namespaces of its `extensions` too.
  *
  * @example
  * ```ts
@@ -25,9 +22,7 @@ export type PGliteAppInstance = PGliteAppInstanceFor<typeof config>
 
 function createProvider(): PGliteProvider<PGliteAppInstance> {
   /**
-   * What `createPGliteProvider({ create })` runs. Imported from its own file:
-   * the other form of that function imports the PGlite engine, which a build
-   * would add as a chunk for the page to prefetch.
+   * What `createPGliteProvider({ create })` runs. Imported from its own file: the other form of that function imports the PGlite engine, which a build would add as a chunk for the page to prefetch.
    */
   return createInstanceProvider({
     create: createInstance,
@@ -40,9 +35,7 @@ function createProvider(): PGliteProvider<PGliteAppInstance> {
 let provider: PGliteProvider<PGliteAppInstance> | undefined
 
 /**
- * The provider behind `usePGlite()` in the browser. `use()` creates the
- * instance on the first call. Use `instance` to check for an open instance
- * without creating one, and `close()` to close it.
+ * The provider behind `usePGlite()` in the browser. `use()` creates the instance on the first call. Use `instance` to check for an open instance without creating one, and `close()` to close it.
  *
  * @example
  * ```ts
@@ -62,13 +55,9 @@ export const pglite: PGliteProvider<PGliteAppInstance> = {
 }
 
 /**
- * Returns the in-browser PGlite instance, creating it on the first call: in
- * a worker, or in the tab while `pglite.app.worker` is off. Its type carries
- * the `mainThreadExtensions` of `pglite.config.ts` in the app directory, and
- * in the tab its `extensions` too. Needs `pglite.app.enabled`.
+ * Returns the in-browser PGlite instance, creating it on the first call: in a worker, or in the tab while `pglite.app.worker` is off. Its type carries the `mainThreadExtensions` of `pglite.config.ts` in the app directory, and in the tab its `extensions` too. Needs `pglite.app.enabled`.
  *
- * Call it from client-only code: a `.client.vue` component, `onMounted`, or
- * an event handler.
+ * Call it from client-only code: a `.client.vue` component, `onMounted`, or an event handler.
  *
  * @throws {Error} When called on the server, during server-side rendering.
  *

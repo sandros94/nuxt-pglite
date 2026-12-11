@@ -64,14 +64,12 @@ export interface Session {
   send(messages: Uint8Array[]): void
 
   /**
-   * Rolls back the transaction the session left open and deallocates its
-   * prepared statements. With `drain`, its queued messages run first.
+   * Rolls back the transaction the session left open and deallocates its prepared statements. With `drain`, its queued messages run first.
    */
   release(options?: { drain?: boolean }): void
 
   /**
-   * Drops the next queued query and answers it with SQLSTATE 57014. Does
-   * nothing for the owning session: PGlite cannot interrupt a running query.
+   * Drops the next queued query and answers it with SQLSTATE 57014. Does nothing for the owning session: PGlite cannot interrupt a running query.
    */
   cancel(): void
 }
@@ -114,10 +112,7 @@ interface SessionState {
 }
 
 /**
- * One client owns PGlite's single session at a time, until a ReadyForQuery
- * reports it idle ('I'): interleaved pipelines or transactions would corrupt
- * each other. Session state (settings, temp tables, advisory locks) is shared,
- * and dropped once the last client has disconnected.
+ * One client owns PGlite's single session at a time, until a ReadyForQuery reports it idle ('I'): interleaved pipelines or transactions would corrupt each other. Session state (settings, temp tables, advisory locks) is shared, and dropped once the last client has disconnected.
  */
 export class Backend {
   #db: PGlite
@@ -204,8 +199,7 @@ export class Backend {
       },
 
       /**
-       * Still honoured after `close`, so that the sessions torn down with the
-       * server leave no transaction or prepared statement behind.
+       * Still honoured after `close`, so that the sessions torn down with the server leave no transaction or prepared statement behind.
        */
       release: ({ drain = false } = {}) => {
         if (state.released) {
@@ -220,8 +214,7 @@ export class Backend {
         state.releasedAsOwner = this.#owner === state
 
         /**
-         * Later clients join a new shared session. They queue behind this
-         * one's cleanup turns, so its state is dropped before they run.
+         * Later clients join a new shared session. They queue behind this one's cleanup turns, so its state is dropped before they run.
          */
         if (--state.shared.open === 0) {
           this.#shared = { open: 0, remaining: 0 }
@@ -232,9 +225,7 @@ export class Backend {
         }
 
         /**
-         * Every session gets a cleanup turn, because its prepared statements
-         * and LISTENs live in the shared backend. The last session's turn ends
-         * the shared session.
+         * Every session gets a cleanup turn, because its prepared statements and LISTENs live in the shared backend. The last session's turn ends the shared session.
          */
         if (!state.releasedAsOwner) {
           this.#waiting.add(state)
@@ -244,9 +235,7 @@ export class Backend {
       },
 
       /**
-       * A waiting session's queue starts with a query PGlite has not seen. The
-       * owner's query is already in PGlite, or the owner idles in a
-       * transaction, where Postgres ignores a cancel too.
+       * A waiting session's queue starts with a query PGlite has not seen. The owner's query is already in PGlite, or the owner idles in a transaction, where Postgres ignores a cancel too.
        */
       cancel: () => {
         if (
@@ -287,16 +276,14 @@ export class Backend {
   }
 
   /**
-   * Waits for the running message and the cleanup of released sessions, so no
-   * client's transaction stays open on the instance.
+   * Waits for the running message and the cleanup of released sessions, so no client's transaction stays open on the instance.
    */
   async close(): Promise<void> {
     this.#closed = true
     this.#clearIdleTimer()
 
     /**
-     * A running turn ends the hold itself, after what it still runs under the
-     * locks (a cleanup's ROLLBACK). An idle owner's hold ends now.
+     * A running turn ends the hold itself, after what it still runs under the locks (a cleanup's ROLLBACK). An idle owner's hold ends now.
      */
     if (!this.#running) {
       this.#releaseLocks()
@@ -361,8 +348,7 @@ export class Backend {
           owner.handlers.onError(error)
 
           /**
-           * Released by its handler: run the cleanup turn now, since `#kick`
-           * does nothing while this turn runs.
+           * Released by its handler: run the cleanup turn now, since `#kick` does nothing while this turn runs.
            */
           if (Backend.#isReleased(owner)) {
             continue
@@ -382,8 +368,7 @@ export class Backend {
   }
 
   /**
-   * Ownership starts once PGlite's locks are held, after the app's own
-   * statements. Until then the session waits and its query can be cancelled.
+   * Ownership starts once PGlite's locks are held, after the app's own statements. Until then the session waits and its query can be cancelled.
    */
   async #takeNextWaiting(): Promise<SessionState | undefined> {
     if (this.#waiting.size === 0) {
@@ -406,9 +391,7 @@ export class Backend {
   }
 
   /**
-   * Holds PGlite's transaction and query locks while a client owns the
-   * backend, so the app's in-process statements and the client's never
-   * interleave.
+   * Holds PGlite's transaction and query locks while a client owns the backend, so the app's in-process statements and the client's never interleave.
    */
   async #holdLocks(): Promise<void> {
     if (this.#endSpan) {
@@ -417,8 +400,7 @@ export class Backend {
 
     await new Promise<void>((held) => {
       /**
-       * Underscored, but part of PGlite's public base class: the locks
-       * `transaction()` and `query()` take, in the same order.
+       * Underscored, but part of PGlite's public base class: the locks `transaction()` and `query()` take, in the same order.
        */
       // oxlint-disable-next-line no-underscore-dangle
       void this.#db._runExclusiveTransaction(() =>
@@ -482,9 +464,7 @@ export class Backend {
         }
 
         /**
-         * `T`, `E` and no ReadyForQuery (pipeline not synced, COPY running)
-         * keep ownership. A session released meanwhile keeps it too, so
-         * `#pump` runs its cleanup next.
+         * `T`, `E` and no ReadyForQuery (pipeline not synced, COPY running) keep ownership. A session released meanwhile keeps it too, so `#pump` runs its cleanup next.
          */
         if (owner.status === 'I' && !Backend.#isReleased(owner)) {
           await this.#db.syncToFs()
@@ -502,8 +482,7 @@ export class Backend {
   }
 
   /**
-   * `release` can run while a turn awaits the backend. A call stops TypeScript
-   * from keeping the loop condition's narrowing across the `await`.
+   * `release` can run while a turn awaits the backend. A call stops TypeScript from keeping the loop condition's narrowing across the `await`.
    */
   static #isReleased(session: SessionState): boolean {
     return session.released === true
@@ -514,9 +493,7 @@ export class Backend {
   }
 
   /**
-   * Like Postgres' `idle_in_transaction_session_timeout`, but also for an
-   * owner stopped mid-pipeline. An armed timer keeps running: only a send or a
-   * release clears it.
+   * Like Postgres' `idle_in_transaction_session_timeout`, but also for an owner stopped mid-pipeline. An armed timer keeps running: only a send or a release clears it.
    */
   #armIdleTimer(owner: SessionState): void {
     if (this.#idleInTransactionTimeout <= 0 || this.#idleTimer !== undefined) {
@@ -538,8 +515,7 @@ export class Backend {
   }
 
   /**
-   * Keeps PGlite's LISTEN set the union of every client's: one client's
-   * UNLISTEN must not silence the others.
+   * Keeps PGlite's LISTEN set the union of every client's: one client's UNLISTEN must not silence the others.
    */
   async #trackListen(
     session: SessionState,
@@ -590,8 +566,7 @@ export class Backend {
     try {
       if (session.releasedAsOwner) {
         /**
-         * A client gone mid-pipeline leaves the backend skipping messages
-         * until a Sync. Only then does a ROLLBACK get through.
+         * A client gone mid-pipeline leaves the backend skipping messages until a Sync. Only then does a ROLLBACK get through.
          */
         await raw(buildSync())
         if (this.#db.isInTransaction()) {
@@ -606,8 +581,7 @@ export class Backend {
         .map((channel) => `UNLISTEN ${quoteIdentifier(channel)}`)
 
       /**
-       * The shared session ended. Not DISCARD ALL: the in-process code shares
-       * the session and would lose its prepared statements and LISTENs.
+       * The shared session ended. Not DISCARD ALL: the in-process code shares the session and would lose its prepared statements and LISTENs.
        */
       if (ended) {
         reset.push(

@@ -13,9 +13,7 @@ describe('/api/visits', async () => {
     rootDir: fileURLToPath(new URL('..', import.meta.url)),
     server: true,
     /**
-     * `@nuxt/test-utils` starts the build with `node .output/server/index.mjs`,
-     * which a Workers bundle is not. On Node, `cloudflare:workers` stays an
-     * unresolvable import, which `useDB` probes for.
+     * `@nuxt/test-utils` starts the build with `node .output/server/index.mjs`, which a Workers bundle is not. On Node, `cloudflare:workers` stays an unresolvable import, which `useDB` probes for.
      */
     nuxtConfig: { nitro: { preset: 'node-server' } },
     env,

@@ -8,8 +8,7 @@ export interface PGliteClosable {
 }
 
 /**
- * Holds one instance, created on the first `use()`. `createPGliteProvider()`
- * returns one.
+ * Holds one instance, created on the first `use()`. `createPGliteProvider()` returns one.
  *
  * @example
  * ```ts
@@ -24,13 +23,9 @@ export interface PGliteClosable {
  */
 export interface PGliteProvider<T extends PGliteClosable> {
   /**
-   * Returns the instance, creating it on the first call. Concurrent calls
-   * share one creation. Once the instance is closed, the next call creates a
-   * new one. When creation or `init` fails, the call rejects and the next
-   * one tries again.
+   * Returns the instance, creating it on the first call. Concurrent calls share one creation. Once the instance is closed, the next call creates a new one. When creation or `init` fails, the call rejects and the next one tries again.
    *
-   * @throws {Error} Rejects when called from inside `init` with an
-   * `initScope` set.
+   * @throws {Error} Rejects when called from inside `init` with an `initScope` set.
    */
   use(): Promise<T>
 
@@ -38,10 +33,7 @@ export interface PGliteProvider<T extends PGliteClosable> {
   readonly instance: T | undefined
 
   /**
-   * Runs `dispose` and closes the instance. Waits for a creation in progress
-   * and closes that instance too. Does nothing without an instance. The next
-   * `use()` creates a new one. Rejects when called from inside `init` with an
-   * `initScope` set.
+   * Runs `dispose` and closes the instance. Waits for a creation in progress and closes that instance too. Does nothing without an instance. The next `use()` creates a new one. Rejects when called from inside `init` with an `initScope` set.
    */
   close(): Promise<void>
 }
@@ -49,22 +41,17 @@ export interface PGliteProvider<T extends PGliteClosable> {
 /** What `createPGliteProvider()` takes from its host, whichever way the instance is created. */
 export interface PGliteProviderHostOptions {
   /**
-   * Makes `use()` and `close()` reject when called from inside `init`. Without
-   * it, such a call waits for `init`, which waits for the call, and never
-   * resolves. See {@link PGliteInitScope}.
+   * Makes `use()` and `close()` reject when called from inside `init`. Without it, such a call waits for `init`, which waits for the call, and never resolves. See {@link PGliteInitScope}.
    */
   initScope?: PGliteInitScope
   /**
-   * Returns what `init` and `dispose` receive as `runtimeConfig`. Called each
-   * time a hook reads it. Without it, a hook that reads `runtimeConfig`
-   * throws.
+   * Returns what `init` and `dispose` receive as `runtimeConfig`. Called each time a hook reads it. Without it, a hook that reads `runtimeConfig` throws.
    */
   runtimeConfig?: () => PGliteRuntimeConfig
 }
 
 /**
- * Options of `createPGliteProvider()` when you create the instance yourself:
- * `create`, the `init` and `dispose` hooks, and what the host provides.
+ * Options of `createPGliteProvider()` when you create the instance yourself: `create`, the `init` and `dispose` hooks, and what the host provides.
  *
  * @example
  * ```ts
@@ -84,8 +71,7 @@ export interface PGliteProviderOptions<T extends PGliteClosable>
 }
 
 /**
- * Tells whether code runs inside `init`. Implement it with an async-context
- * primitive such as `AsyncLocalStorage`.
+ * Tells whether code runs inside `init`. Implement it with an async-context primitive such as `AsyncLocalStorage`.
  *
  * @example
  * ```ts
@@ -135,8 +121,7 @@ export function createInstanceProvider<T extends PGliteClosable>({
   }
 
   /**
-   * Keep synchronous until `pending` is set: a close() right after use() must
-   * see the creation in flight.
+   * Keep synchronous until `pending` is set: a close() right after use() must see the creation in flight.
    */
   const acquire = (): Promise<T> => {
     if (instance && !instance.closed) {

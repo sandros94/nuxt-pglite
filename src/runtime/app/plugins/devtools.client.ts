@@ -17,8 +17,7 @@ export interface PGliteDevtoolsBridge {
 }
 
 /**
- * Must match `BRIDGE` in `runtime/devtools/page.html`. `Symbol.for()` keys are
- * shared between same-origin frames.
+ * Must match `BRIDGE` in `runtime/devtools/page.html`. `Symbol.for()` keys are shared between same-origin frames.
  */
 const BRIDGE = Symbol.for('nuxt-pglite:devtools')
 
@@ -28,8 +27,7 @@ export default defineNuxtPlugin({
   setup(nuxtApp) {
     const bridge: PGliteDevtoolsBridge = {
       /**
-       * The app's part of the config holds no `extensions`: the worker's part does. Imported
-       * here, the page loads the worker's extensions for the tab alone.
+       * The app's part of the config holds no `extensions`: the worker's part does. Imported here, the page loads the worker's extensions for the tab alone.
        */
       describe: async () => {
         const { default: workerConfig } = await import('#pglite/worker-config')

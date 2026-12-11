@@ -21,8 +21,7 @@ import type { PGliteSocketServer, PGliteSocketServerOptions } from '../socket/se
 import { loadPGliteConfig } from './config'
 
 /**
- * Socket options of `createTestDatabase()`: the options of `pglite.socket`
- * without `devtoolsActions`, plus `user`, `database` and `logger`.
+ * Socket options of `createTestDatabase()`: the options of `pglite.socket` without `devtoolsActions`, plus `user`, `database` and `logger`.
  */
 export interface TestSocketOptions extends PGliteSocketServerOptions, PGliteSocketEnvOptions {}
 
@@ -31,9 +30,7 @@ type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]>
 /** Options of `createTestDatabase()`. */
 export interface TestDatabaseOptions<E extends Extensions = {}> {
   /**
-   * The server instance's config, or the path of its file, which loads as
-   * `loadPGliteConfig()` does. Neither `$development` nor `$production`
-   * applies: the database gets the config's own keys.
+   * The server instance's config, or the path of its file, which loads as `loadPGliteConfig()` does. Neither `$development` nor `$production` applies: the database gets the config's own keys.
    * @default {}
    *
    * @example
@@ -55,17 +52,13 @@ export interface TestDatabaseOptions<E extends Extensions = {}> {
   config?: PGliteConfig<E> | string
 
   /**
-   * The plain PGlite options, as `pglite.server.options` holds them in
-   * `nuxt.config`. The database ignores its `dataDir` and uses the
-   * `dataDir` of this call.
+   * The plain PGlite options, as `pglite.server.options` holds them in `nuxt.config`. The database ignores its `dataDir` and uses the `dataDir` of this call.
    * @default {}
    */
   options?: SerializablePGliteOptions
 
   /**
-   * What `init` and `dispose` receive as `runtimeConfig`. It needs only the
-   * keys your hooks read. Without it, a hook that reads `runtimeConfig`
-   * throws.
+   * What `init` and `dispose` receive as `runtimeConfig`. It needs only the keys your hooks read. Without it, a hook that reads `runtimeConfig` throws.
    *
    * @example
    * ```ts
@@ -78,37 +71,30 @@ export interface TestDatabaseOptions<E extends Extensions = {}> {
   runtimeConfig?: DeepPartial<PGliteRuntimeConfig>
 
   /**
-   * Import aliases the config file uses, such as `~~` or `#shared`: name to
-   * absolute path, as in `nuxt.options.alias`. Applies when `config` is a path.
+   * Import aliases the config file uses, such as `~~` or `#shared`: name to absolute path, as in `nuxt.options.alias`. Applies when `config` is a path.
    */
   alias?: Record<string, string>
 
   /**
-   * The directory a relative `config` path and a relative `dataDir` resolve
-   * from: the app's root.
+   * The directory a relative `config` path and a relative `dataDir` resolve from: the app's root.
    * @default process.cwd()
    */
   rootDir?: string
 
   /**
-   * Where the database stores its data. The default keeps tests away from
-   * the app's data. A relative path on disk resolves from `rootDir`, and
-   * `createTestDatabase()` creates its missing parent directories.
+   * Where the database stores its data. The default keeps tests away from the app's data. A relative path on disk resolves from `rootDir`, and `createTestDatabase()` creates its missing parent directories.
    * @default 'memory://'
    */
   dataDir?: string
 
   /**
-   * Serves the database over the Postgres wire protocol, for code that
-   * connects through a URL. `true` listens on a free port on `127.0.0.1`.
+   * Serves the database over the Postgres wire protocol, for code that connects through a URL. `true` listens on a free port on `127.0.0.1`.
    * @default false
    */
   socket?: boolean | TestSocketOptions
 
   /**
-   * Sets the socket's variables, such as `DATABASE_URL`, on `process.env`
-   * while the database is open. It sets only unset or empty variables, and
-   * leaves a variable that holds another value as is, with a warning.
+   * Sets the socket's variables, such as `DATABASE_URL`, on `process.env` while the database is open. It sets only unset or empty variables, and leaves a variable that holds another value as is, with a warning.
    * @default true when `socket` is set
    */
   exportEnv?: boolean
@@ -126,10 +112,7 @@ export interface TestDatabase<E extends Extensions = {}> {
   env: Record<string, string>
 
   /**
-   * Returns an isolated in-memory copy of the database's current state, with
-   * the same extensions. `init` does not run again. The copy gets its own
-   * socket on a free port when this database has one, or as `socket` says.
-   * It never sets variables on `process.env`: pass its `env` on instead.
+   * Returns an isolated in-memory copy of the database's current state, with the same extensions. `init` does not run again. The copy gets its own socket on a free port when this database has one, or as `socket` says. It never sets variables on `process.env`: pass its `env` on instead.
    *
    * @throws {Error} Rejects when this database is closed.
    *
@@ -147,19 +130,15 @@ export interface TestDatabase<E extends Extensions = {}> {
   fork(options?: { socket?: boolean | TestSocketOptions }): Promise<TestDatabase<E>>
 
   /**
-   * Closes the open forks and the socket, runs the config's `dispose`, closes
-   * the instance and restores the variables it set. Forks skip `dispose`.
+   * Closes the open forks and the socket, runs the config's `dispose`, closes the instance and restores the variables it set. Forks skip `dispose`.
    */
   close(): Promise<void>
 }
 
 /**
- * Creates a PGlite database from the app's own config, `init` included, for
- * tests. Share it across a test file, or give each test an isolated copy
- * with `fork()`.
+ * Creates a PGlite database from the app's own config, `init` included, for tests. Share it across a test file, or give each test an isolated copy with `fork()`.
  *
- * It needs no Nuxt. In a Nuxt app, `loadNuxtTestOptions()` from
- * `nuxt-pglite/testing/nuxt` returns the options that `nuxt.config` implies.
+ * It needs no Nuxt. In a Nuxt app, `loadNuxtTestOptions()` from `nuxt-pglite/testing/nuxt` returns the options that `nuxt.config` implies.
  *
  * @example
  * ```ts
@@ -203,8 +182,7 @@ export async function createTestDatabase(options: TestDatabaseOptions = {}): Pro
     typeof input === 'string' ? loadPGliteConfig(input, { alias, rootDir }) : input,
   ])
   /**
-   * Drops a custom `fs`: it takes the place of `dataDir`, so the test database
-   * would write to the app's data.
+   * Drops a custom `fs`: it takes the place of `dataDir`, so the test database would write to the app's data.
    */
   const { fs: _fs, ...rest } = resolvePGliteConfig(loaded, { options: options.options })
   const path = toHostDataDir(dataDir)
@@ -256,8 +234,7 @@ async function openDatabase(
 
   const shutdown = async () => {
     /**
-     * allSettled, not all: close the instance only once nothing runs on it,
-     * whatever failed.
+     * allSettled, not all: close the instance only once nothing runs on it, whatever failed.
      */
     const settled = await Promise.allSettled([
       ...[...forks].map((child) => child.close()),

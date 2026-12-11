@@ -4,11 +4,7 @@ import type { PGliteAction } from '../core/actions'
 import type { PGliteConfig, PGliteInstanceFor, ResolvedPGliteConfig } from '../core/config'
 
 /**
- * What the server's `pglite.config.ts` exports: the server instance's
- * extensions, its `init`, `dispose` and `devtoolsActions`, and the PGlite
- * options that hold something to import (`fs`, `loadDataDir`, `parsers`,
- * `serializers`). The file sits in the server directory. You set plain values
- * such as `dataDir` in `nuxt.config`, under `pglite.server.options`.
+ * What the server's `pglite.config.ts` exports: the server instance's extensions, its `init`, `dispose` and `devtoolsActions`, and the PGlite options that hold something to import (`fs`, `loadDataDir`, `parsers`, `serializers`). The file sits in the server directory. You set plain values such as `dataDir` in `nuxt.config`, under `pglite.server.options`.
  *
  * @example
  * ```ts
@@ -32,9 +28,7 @@ export interface PGliteServerActionContext<E extends Extensions = {}> {
 }
 
 /**
- * An action that runs against the server instance, listed in the
- * `devtoolsActions` of the server's `pglite.config.ts`. `E` is the type of
- * the extensions its `run` uses on `pg`.
+ * An action that runs against the server instance, listed in the `devtoolsActions` of the server's `pglite.config.ts`. `E` is the type of the extensions its `run` uses on `pg`.
  *
  * @example
  * ```ts
@@ -59,29 +53,17 @@ export type ResolvedPGliteServerConfigOf<C> = C extends { extensions?: infer E e
   : ResolvedPGliteConfig
 
 /**
- * Declares the server instance's config and types `usePGlite()` with its
- * extensions. Returns the config unchanged.
+ * Declares the server instance's config and types `usePGlite()` with its extensions. Returns the config unchanged.
  *
- * It is a global in `pglite.config.ts`, in the server directory: use it there
- * without an import. Write the default export as
- * `export default definePGliteServerConfig({ … })` or as a plain object
- * literal. The build fails on any other default export, such as a variable or
- * another call, and on a spread or a computed key at the top level.
+ * It is a global in `pglite.config.ts`, in the server directory: use it there without an import. Write the default export as `export default definePGliteServerConfig({ … })` or as a plain object literal. The build fails on any other default export, such as a variable or another call, and on a spread or a computed key at the top level.
  *
- * The config takes no plain value such as `dataDir`. Set those in
- * `nuxt.config`, as `pglite.server.options`.
+ * The config takes no plain value such as `dataDir`. Set those in `nuxt.config`, as `pglite.server.options`.
  *
  * - In `init`, use the `pg` it receives: `usePGlite()` rejects there.
- * - With the development socket on, list `nuxt-pglite` in `modules` after the
- *   modules whose runtime config keys `init` reads.
- * - Flush or clean up in `dispose`. It runs when the server shuts down and on
- *   `pglite.close()`. The development socket closes its instance without
- *   running it.
- * - Put what only `nuxt dev` runs in `$development`, and what only a build
- *   runs in `$production`. A build drops the other override, with the imports
- *   only that override uses.
- * - List the tasks to run from Nuxt DevTools or the `nuxt dev` terminal in
- *   `devtoolsActions`. A build leaves them out.
+ * - With the development socket on, list `nuxt-pglite` in `modules` after the modules whose runtime config keys `init` reads.
+ * - Flush or clean up in `dispose`. It runs when the server shuts down and on `pglite.close()`. The development socket closes its instance without running it.
+ * - Put what only `nuxt dev` runs in `$development`, and what only a build runs in `$production`. A build drops the other override, with the imports only that override uses.
+ * - List the tasks to run from Nuxt DevTools or the `nuxt dev` terminal in `devtoolsActions`. A build leaves them out.
  *
  * @example
  * ```ts

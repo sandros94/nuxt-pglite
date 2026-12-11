@@ -7,8 +7,7 @@ import * as schema from '../database/schema'
 import { usePGlite } from '#pglite/server'
 
 /**
- * `DATABASE_URL` comes from the development socket in `nuxt dev` and from the
- * environment in production.
+ * `DATABASE_URL` comes from the development socket in `nuxt dev` and from the environment in production.
  */
 async function createDB() {
   const url = process.env.DATABASE_URL

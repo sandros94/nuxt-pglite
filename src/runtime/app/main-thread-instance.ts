@@ -5,9 +5,7 @@ import config from '#pglite/app-config'
 import workerConfig from '#pglite/worker-config'
 
 /**
- * `#pglite/app-instance` while `pglite.app.worker` is off: creates the
- * instance in the tab, with the extensions of both parts of the config. `id`
- * and `meta` are worker options, so this leaves them out.
+ * `#pglite/app-instance` while `pglite.app.worker` is off: creates the instance in the tab, with the extensions of both parts of the config. `id` and `meta` are worker options, so this leaves them out.
  */
 export function createInstance(): Promise<MainThreadInstanceFor<typeof config>> {
   const {
@@ -22,8 +20,7 @@ export function createInstance(): Promise<MainThreadInstanceFor<typeof config>> 
   } = config
 
   /**
-   * The two parts of the config are typed apart, so this states the type of
-   * their extensions together.
+   * The two parts of the config are typed apart, so this states the type of their extensions together.
    */
   return PGlite.create({
     ...options,

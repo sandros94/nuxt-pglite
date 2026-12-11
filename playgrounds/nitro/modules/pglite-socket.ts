@@ -4,9 +4,7 @@ import { dirname, resolve } from 'node:path'
 import type { NitroModule } from 'nitro/types'
 
 /**
- * Not `nuxt-pglite/core` and `nuxt-pglite/socket`: Nitro loads this file through
- * jiti, and in the monorepo the stub's exports point at `.js` files that exist
- * only as `.ts`. A published install can use the package paths.
+ * Not `nuxt-pglite/core` and `nuxt-pglite/socket`: Nitro loads this file through jiti, and in the monorepo the stub's exports point at `.js` files that exist only as `.ts`. A published install can use the package paths.
  */
 import { createPGliteProvider, resolvePGliteConfig } from '../../../src/runtime/core'
 import { createPGliteSocketServer } from '../../../src/runtime/socket'
@@ -18,8 +16,7 @@ export default {
   name: 'pglite-socket',
   async setup(nitro) {
     /**
-     * Vitest runs Nitro in dev mode too. The suite brings its own database,
-     * which this socket would shadow by claiming `DATABASE_URL` first.
+     * Vitest runs Nitro in dev mode too. The suite brings its own database, which this socket would shadow by claiming `DATABASE_URL` first.
      */
     if (!nitro.options.dev || process.env.VITEST) {
       return

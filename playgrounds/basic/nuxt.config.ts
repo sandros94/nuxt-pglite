@@ -37,8 +37,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     /**
-     * Read by `init` in `nuxt dev`. Absolute, so that it does not depend on
-     * the directory the command starts in.
+     * Read by `init` in `nuxt dev`. Absolute, so that it does not depend on the directory the command starts in.
      */
     migrationsDir: fileURLToPath(new URL('./server/database/migrations', import.meta.url)),
   },

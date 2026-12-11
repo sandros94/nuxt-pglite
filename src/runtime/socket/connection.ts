@@ -23,8 +23,7 @@ import {
 } from './protocol'
 
 /**
- * What a real server reports through ParameterStatus after authentication.
- * Clients rely on some, such as `server_version` and `integer_datetimes`.
+ * What a real server reports through ParameterStatus after authentication. Clients rely on some, such as `server_version` and `integer_datetimes`.
  */
 const REPORTED_PARAMETERS = [
   'server_version',
@@ -60,8 +59,7 @@ export interface Termination {
 }
 
 /**
- * Session settings in-process code set before the server started (an `init`
- * hook's `SET search_path`), restored after a client's reset.
+ * Session settings in-process code set before the server started (an `init` hook's `SET search_path`), restored after a client's reset.
  */
 export async function readSessionSettings(
   db: PGlite,
@@ -110,9 +108,7 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
   const { onError, processId } = options
 
   /**
-   * Prepared statements share PGlite's single session, so each client's
-   * statements get a prefix. Keep it short: Postgres keys statements on their
-   * first 63 bytes.
+   * Prepared statements share PGlite's single session, so each client's statements get a prefix. Keep it short: Postgres keys statements on their first 63 bytes.
    */
   const statementPrefix = `${String(processId)}_`
 
@@ -127,9 +123,7 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
   })
 
   /**
-   * The connection writes responses per message: Nagle's algorithm would hold
-   * each one back until the previous one is acknowledged. Postgres sets
-   * TCP_NODELAY too.
+   * The connection writes responses per message: Nagle's algorithm would hold each one back until the previous one is acknowledged. Postgres sets TCP_NODELAY too.
    */
   socket.setNoDelay(true)
 
@@ -147,8 +141,7 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
   }
 
   /**
-   * Before the socket closes, so the backend is free for the other clients
-   * even if this one never reads the error.
+   * Before the socket closes, so the backend is free for the other clients even if this one never reads the error.
    */
   const release = () => {
     phase = 'closed'
@@ -254,8 +247,7 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
   }
 
   /**
-   * SQL-level prepared statements share the protocol-level namespace, so they
-   * get the prefix too.
+   * SQL-level prepared statements share the protocol-level namespace, so they get the prefix too.
    */
   const rewriteSqlStatements = (message: Uint8Array): Uint8Array => {
     const text = readQueryText(message)
@@ -276,8 +268,7 @@ export function serveConnection(socket: Socket, options: ConnectionOptions): Con
 
     for (const message of messages) {
       /**
-       * Not forwarded: PGlite keeps its session alive on Terminate. What came
-       * before it is queued first, so it still runs.
+       * Not forwarded: PGlite keeps its session alive on Terminate. What came before it is queued first, so it still runs.
        */
       if (message[0] === FrontendMessage.Terminate) {
         active.send(forwarded)

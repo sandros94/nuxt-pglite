@@ -1,7 +1,5 @@
 /**
- * Not `nuxt-pglite/core`: the socket module loads this file through jiti, and
- * in the monorepo the stub's exports point at `.js` files that exist only as
- * `.ts`. A published install can use the package path.
+ * Not `nuxt-pglite/core`: the socket module loads this file through jiti, and in the monorepo the stub's exports point at `.js` files that exist only as `.ts`. A published install can use the package path.
  */
 import { definePGliteConfig } from '../../../src/runtime/core'
 

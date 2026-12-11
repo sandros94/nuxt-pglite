@@ -23,9 +23,7 @@ const CONFIG_NAME = 'pglite.config'
 const TARGET_ID = /^(?:\/@fs)?(?<file>[^?]+)\?pglite-config=(?<target>\w+)&lang\.\w+$/
 
 /**
- * Keeps the file's own path, so relative imports and `import.meta.url` still
- * resolve. Ends with `&lang.<ext>` because a server build can pick the files it
- * strips TypeScript from by the id's ending.
+ * Keeps the file's own path, so relative imports and `import.meta.url` still resolve. Ends with `&lang.<ext>` because a server build can pick the files it strips TypeScript from by the id's ending.
  */
 export function configId(file: string, target: ConfigTarget): string {
   return `${file}?pglite-config=${target}&lang.${file.split('.').pop()}`
@@ -39,8 +37,7 @@ export interface ConfigFiles {
 /**
  * Finds the config files and registers their loader and helpers.
  *
- * @throws {Error} When a file cannot be read key by key, or holds a key it
- * does not take.
+ * @throws {Error} When a file cannot be read key by key, or holds a key it does not take.
  */
 export async function setupConfig(
   userOptions: Partial<Record<'server' | 'app' | 'client', unknown>>,
@@ -147,10 +144,7 @@ export async function setupConfig(
 }
 
 /**
- * Restarts Nuxt when a config file appears or disappears. Also restarts it when
- * the server's file changes while `restartOnServerChange` is set. The caller
- * sets it for something that holds an instance for the whole run, which no
- * bundler rebuilds.
+ * Restarts Nuxt when a config file appears or disappears. Also restarts it when the server's file changes while `restartOnServerChange` is set. The caller sets it for something that holds an instance for the whole run, which no bundler rebuilds.
  */
 export function watchConfigFiles(
   nuxt: Nuxt,
@@ -212,8 +206,7 @@ const configPlugin = createUnplugin(({ files, refused, ...env }: ConfigPluginOpt
   let viteRoot: string | undefined
 
   /**
-   * Vite names a file inside its root by the path from that root, and a file
-   * outside it under `/@fs`, which `parseConfigId()` leaves out.
+   * Vite names a file inside its root by the path from that root, and a file outside it under `/@fs`, which `parseConfigId()` leaves out.
    */
   const findConfig = (id: string): { file: string; target: ConfigTarget } | undefined => {
     const parsed = parseConfigId(id)

@@ -6,8 +6,7 @@ import type { PGliteServerInstanceFor } from '../config'
 import config, { socketDataDir } from '#pglite/server-config'
 
 /**
- * The type of the server instance, as `usePGlite()` returns it: a `PGlite`
- * with the namespaces of the `extensions` in the server's `pglite.config.ts`.
+ * The type of the server instance, as `usePGlite()` returns it: a `PGlite` with the namespaces of the `extensions` in the server's `pglite.config.ts`.
  *
  * @example
  * ```ts
@@ -56,9 +55,7 @@ const initScope: PGliteInitScope = {
 let provider: PGliteProvider<PGliteServerInstance> | undefined
 
 /**
- * The provider behind `usePGlite()` on the server. Nitro closes it on
- * shutdown. Use `instance` to check for an open instance without creating
- * one, and `close()` to close it early.
+ * The provider behind `usePGlite()` on the server. Nitro closes it on shutdown. Use `instance` to check for an open instance without creating one, and `close()` to close it early.
  *
  * @example
  * ```ts
@@ -69,9 +66,7 @@ let provider: PGliteProvider<PGliteServerInstance> | undefined
  */
 export const pglite: PGliteProvider<PGliteServerInstance> = {
   /**
-   * Created on first use: runtime config is not readable while the server
-   * bundle is evaluated. `async`, so a refusal to create it rejects as every
-   * other failure does.
+   * Created on first use: runtime config is not readable while the server bundle is evaluated. `async`, so a refusal to create it rejects as every other failure does.
    */
   use: async () => (provider ??= createProvider()).use(),
   get instance() {
@@ -81,17 +76,12 @@ export const pglite: PGliteProvider<PGliteServerInstance> = {
 }
 
 /**
- * Returns the server's PGlite instance, creating it and running `init` on the
- * first call. Its type carries the `extensions` of `pglite.config.ts` in the
- * server directory. Auto-imported in Nitro, also available from
- * `#pglite/server`.
+ * Returns the server's PGlite instance, creating it and running `init` on the first call. Its type carries the `extensions` of `pglite.config.ts` in the server directory. Auto-imported in Nitro, also available from `#pglite/server`.
  *
  * It rejects in two cases:
  *
  * - When called from inside `init`: use the `pg` that `init` receives.
- * - When the development socket already serves the same `dataDir`: connect
- *   through `useRuntimeConfig().pglite.url`, or give the server instance
- *   another `dataDir`.
+ * - When the development socket already serves the same `dataDir`: connect through `useRuntimeConfig().pglite.url`, or give the server instance another `dataDir`.
  *
  * @example
  * ```ts

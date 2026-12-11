@@ -13,9 +13,7 @@ export const SOCKET_PROVIDERS: Record<
   netlify: {
     NETLIFY_DB_URL: (url) => url,
     /**
-     * Read by `getDatabase()` from `@netlify/database`. `serverless` picks
-     * Neon's HTTP/WebSocket driver, which the socket cannot answer. `server`
-     * picks `pg` over the wire protocol.
+     * Read by `getDatabase()` from `@netlify/database`. `serverless` picks Neon's HTTP/WebSocket driver, which the socket cannot answer. `server` picks `pg` over the wire protocol.
      */
     NETLIFY_DB_DRIVER: () => 'server',
   },

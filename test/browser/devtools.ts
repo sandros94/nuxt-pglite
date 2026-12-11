@@ -29,8 +29,7 @@ export async function openDock(page: Page) {
     })
 
   /**
-   * The DevTools panel selects its own page once it has loaded it, over a dock of its
-   * group selected before. That page loads with the panel, which the first selection opens.
+   * The DevTools panel selects its own page once it has loaded it, over a dock of its group selected before. That page loads with the panel, which the first selection opens.
    */
   await expect(select).toPass()
   await expect

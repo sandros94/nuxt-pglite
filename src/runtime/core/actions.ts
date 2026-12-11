@@ -1,12 +1,9 @@
 import type { PGliteInterface, Results } from '@electric-sql/pglite'
 
 /**
- * A named task to run on demand, such as seeding. `run` receives the context
- * of what holds the action: `{ pg }` for the `devtoolsActions` of a config.
- * A development tool of the host lists the actions and runs them.
+ * A named task to run on demand, such as seeding. `run` receives the context of what holds the action: `{ pg }` for the `devtoolsActions` of a config. A development tool of the host lists the actions and runs them.
  *
- * The value `run` returns shows as the result, converted to JSON. A thrown
- * error shows as a failure.
+ * The value `run` returns shows as the result, converted to JSON. A thrown error shows as a failure.
  *
  * @example
  * ```ts

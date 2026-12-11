@@ -11,13 +11,9 @@ export interface MigrationFile {
 }
 
 /**
- * Lists the migrations in `dir`, in the order `applyMigrations()` applies
- * them: by name. Start each name with a timestamp. A relative `dir` resolves
- * from the working directory.
+ * Lists the migrations in `dir`, in the order `applyMigrations()` applies them: by name. Start each name with a timestamp. A relative `dir` resolves from the working directory.
  *
- * A migration is either a `<name>/migration.sql` directory, the layout
- * drizzle-kit 1.0 generates, or a `<name>.sql` file. It ignores other
- * entries.
+ * A migration is either a `<name>/migration.sql` directory, the layout drizzle-kit 1.0 generates, or a `<name>.sql` file. It ignores other entries.
  *
  * @throws {Error} When a directory and a file declare the same name.
  *
@@ -70,8 +66,7 @@ export async function readMigrations(dir: string): Promise<MigrationFile[]> {
   }
 
   /**
-   * Same order as Netlify's own dev applier (`@netlify/database-dev`).
-   * Timestamp-prefixed names sort alike in every locale.
+   * Same order as Netlify's own dev applier (`@netlify/database-dev`). Timestamp-prefixed names sort alike in every locale.
    */
   return [...migrations.values()].toSorted((a, b) => a.name.localeCompare(b.name))
 }

@@ -4,9 +4,7 @@ import type { PGliteWorkerInstanceFor } from '../core/config'
 import config from '#pglite/app-config'
 
 /**
- * `#pglite/app-instance` by default: starts the worker and returns its
- * instance. Functions cannot be posted to the worker, which loads
- * `extensions` from its own part of the config.
+ * `#pglite/app-instance` by default: starts the worker and returns its instance. Functions cannot be posted to the worker, which loads `extensions` from its own part of the config.
  */
 export function createInstance(): Promise<PGliteWorkerInstanceFor<typeof config>> {
   const {

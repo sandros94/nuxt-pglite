@@ -33,8 +33,7 @@ export async function setupApp(
       getContents: () =>
         [
           /**
-           * No import statements: inside an ambient module declaration they may
-           * not name a path, but `import()` types may.
+           * No import statements: inside an ambient module declaration they may not name a path, but `import()` types may.
            */
           `declare module '${CONFIG_ID}' {`,
           configPath && options.enabled
@@ -67,8 +66,7 @@ export async function setupApp(
     return
   }
   /**
-   * Wired for Vite only. Under webpack, PGlite's filesystem bundle comes out
-   * resized and fails at startup.
+   * Wired for Vite only. Under webpack, PGlite's filesystem bundle comes out resized and fails at startup.
    */
   if (nuxt.options.builder !== '@nuxt/vite-builder') {
     throw new Error(
@@ -77,8 +75,7 @@ export async function setupApp(
   }
 
   /**
-   * The worker is an ES module, and PGlite must not be pre-bundled: its wasm
-   * and the worker entry are resolved relative to the package.
+   * The worker is an ES module, and PGlite must not be pre-bundled: its wasm and the worker entry are resolved relative to the package.
    */
   nuxt.options.vite.optimizeDeps ||= { include: [], exclude: [] }
   nuxt.options.vite.optimizeDeps.exclude ||= []
@@ -87,9 +84,7 @@ export async function setupApp(
   nuxt.options.vite.worker.format = 'es'
 
   /**
-   * Vite's scanner reaches the config file neither through the generated module the app
-   * imports it from, nor through the worker. As an entry of its own, the packages the file
-   * imports are pre-bundled before the first page loads.
+   * Vite's scanner reaches the config file neither through the generated module the app imports it from, nor through the worker. As an entry of its own, the packages the file imports are pre-bundled before the first page loads.
    */
   if (configPath) {
     const { entries = [] } = nuxt.options.vite.optimizeDeps
@@ -97,15 +92,13 @@ export async function setupApp(
   }
 
   /**
-   * A full file path: whichever bundler builds a generated module resolves its
-   * imports, and not every bundler resolves a bare directory.
+   * A full file path: whichever bundler builds a generated module resolves its imports, and not every bundler resolves a bare directory.
    */
   const corePath = await resolver.resolvePath('./runtime/core/config')
   const { dev } = nuxt.options
 
   /**
-   * Extensions cannot be posted to the worker, so the worker loads its own
-   * part of the config.
+   * Extensions cannot be posted to the worker, so the worker loads its own part of the config.
    */
   const template = addTemplate({
     filename: 'pglite/app-config.mjs',
@@ -132,11 +125,7 @@ export async function setupApp(
       ].join('\n'),
   })
   /**
-   * Bundler aliases only: through `nuxt.options.alias`, TypeScript would map
-   * the specifiers to the untyped templates and lose the declarations above.
-   * A map unless the app wrote a list: when one alias config is a list, Vite
-   * merges every alias, Nuxt's included, into a list, and a tool that merges
-   * a map over that list drops it.
+   * Bundler aliases only: through `nuxt.options.alias`, TypeScript would map the specifiers to the untyped templates and lose the declarations above. A map unless the app wrote a list: when one alias config is a list, Vite merges every alias, Nuxt's included, into a list, and a tool that merges a map over that list drops it.
    */
   nuxt.options.vite.resolve ||= {}
   // One of the two files: a build must not hold the worker it does not start.

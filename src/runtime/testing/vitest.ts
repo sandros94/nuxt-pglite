@@ -26,8 +26,7 @@ export interface PGliteGlobalSetupOptions<E extends Extensions = {}> extends Omi
   'socket'
 > {
   /**
-   * Socket options. Test files run in workers, which reach the database
-   * through the socket only, so you cannot turn it off.
+   * Socket options. Test files run in workers, which reach the database through the socket only, so you cannot turn it off.
    * @default true
    */
   socket?: true | TestSocketOptions
@@ -38,14 +37,11 @@ type GlobalSetupProject = Pick<TestProject, 'provide'> & {
 }
 
 /**
- * Returns a Vitest `globalSetup` that creates one database for the whole run,
- * serves it over a socket and closes it once the run ends.
+ * Returns a Vitest `globalSetup` that creates one database for the whole run, serves it over a socket and closes it once the run ends.
  *
- * - It sets the socket's variables, such as `DATABASE_URL`, before the test
- *   workers start, so they inherit them. Pass `exportEnv: false` to skip.
+ * - It sets the socket's variables, such as `DATABASE_URL`, before the test workers start, so they inherit them. Pass `exportEnv: false` to skip.
  * - `inject('pglite')` returns `{ url, env }` in the tests.
- * - A relative `config` resolves from the Vitest project's root, unless you
- *   set `rootDir`.
+ * - A relative `config` resolves from the Vitest project's root, unless you set `rootDir`.
  *
  * @example
  * ```ts

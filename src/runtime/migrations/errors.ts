@@ -5,10 +5,7 @@ export interface MigrationDrift {
 }
 
 /**
- * Thrown by `applyMigrations()` when a migration fails. Its transaction was
- * rolled back, so none of its statements and no tracking row are in the
- * database. The migrations after it did not run. `cause` holds the database
- * error.
+ * Thrown by `applyMigrations()` when a migration fails. Its transaction was rolled back, so none of its statements and no tracking row are in the database. The migrations after it did not run. `cause` holds the database error.
  *
  * @example
  * ```ts
@@ -38,10 +35,7 @@ export class MigrationError extends Error {
 }
 
 /**
- * Thrown by `applyMigrations()`, before any migration runs, when applied
- * migrations were edited or removed since. Applied migrations never run
- * again, so the database no longer matches the files. Reset the local
- * database to apply the current files, or restore the original files.
+ * Thrown by `applyMigrations()`, before any migration runs, when applied migrations were edited or removed since. Applied migrations never run again, so the database no longer matches the files. Reset the local database to apply the current files, or restore the original files.
  *
  * @example
  * ```ts

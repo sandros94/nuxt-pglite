@@ -1,8 +1,6 @@
 import { vector } from '@electric-sql/pglite-pgvector'
 /**
- * Not `nuxt-pglite/migrations`: in the monorepo the stub's exports point at
- * `.js` files that exist only as `.ts`, which neither jiti nor rollup resolve.
- * A published install can use the package path.
+ * Not `nuxt-pglite/migrations`: in the monorepo the stub's exports point at `.js` files that exist only as `.ts`, which neither jiti nor rollup resolve. A published install can use the package path.
  */
 import { applyMigrations } from '#pglite/migrations'
 
@@ -13,8 +11,7 @@ const createExtensions = (pg: { exec(sql: string): Promise<unknown> }) =>
 export default definePGliteServerConfig({
   extensions: { vector },
   /**
-   * No migrations here: a deployed app relies on the platform to apply them,
-   * as Netlify Database does at deploy time.
+   * No migrations here: a deployed app relies on the platform to apply them, as Netlify Database does at deploy time.
    */
   init: async (pg) => {
     await createExtensions(pg)

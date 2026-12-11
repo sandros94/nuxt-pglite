@@ -90,8 +90,7 @@ export async function setupServer(
   }
 
   /**
-   * A full file path, so any bundler resolves the generated import. Not the
-   * core index, which reaches the provider and its `import('@electric-sql/pglite')`.
+   * A full file path, so any bundler resolves the generated import. Not the core index, which reaches the provider and its `import('@electric-sql/pglite')`.
    */
   const corePath = await resolver.resolvePath('./runtime/core/config')
   const devSecret = nuxt.options.dev ? randomBytes(32).toString('hex') : undefined
@@ -127,8 +126,7 @@ function addServerTypes(configPath: string | undefined, resolver: Resolver) {
       filename: 'types/nuxt-pglite-server.d.ts',
       getContents: () =>
         [
-          // No import statements: inside an ambient module declaration they may
-          // not name a path, but `import()` types may.
+          // No import statements: inside an ambient module declaration they may not name a path, but `import()` types may.
           `declare module '${CONFIG_ID}' {`,
           `  export const socketDataDir: string | undefined`,
           `  export const eager: boolean`,
@@ -174,9 +172,7 @@ async function startSocket(
   const { env, provider, devtoolsActions: _actions, ...serverOptions } = socketOptions
 
   /**
-   * jiti, so the app's aliases (`~~`, `#pglite/*`) resolve as in the server
-   * bundle. Uncached: a restart after a config edit runs in this same process,
-   * where a cached module would return the previous config.
+   * jiti, so the app's aliases (`~~`, `#pglite/*`) resolve as in the server bundle. Uncached: a restart after a config edit runs in this same process, where a cached module would return the previous config.
    */
   const jiti = createJiti(nuxt.options.rootDir, {
     alias: nuxt.options.alias,
@@ -187,8 +183,7 @@ async function startSocket(
     { options: instanceOptions, dev: nuxt.options.dev },
   )
   /**
-   * `init` runs during this module's setup: runtime config that later modules
-   * add is not there yet.
+   * `init` runs during this module's setup: runtime config that later modules add is not there yet.
    */
   const context: PGliteHookContext = createHookContext(() =>
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- typed loosely by `@nuxt/kit`
@@ -248,8 +243,7 @@ async function startSocket(
   }
 
   /**
-   * Resets run one at a time. Shutdown waits for the running one and refuses
-   * new ones, which would create an instance nothing closes.
+   * Resets run one at a time. Shutdown waits for the running one and refuses new ones, which would create an instance nothing closes.
    */
   let resetting: Promise<void> = Promise.resolve()
   let closed = false
@@ -272,8 +266,7 @@ async function startSocket(
       if (released) {
         failure = asError(error)
         /**
-         * Close an instance the socket could not serve, or it keeps holding
-         * the data directory.
+         * Close an instance the socket could not serve, or it keeps holding the data directory.
          */
         db = undefined
         await Promise.all([server.refuse(failure, { hint: REFUSAL_HINT }), created?.close()])

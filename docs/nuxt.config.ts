@@ -80,8 +80,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     /**
-     * The directory Netlify applies on deploy, absolute so that it does not
-     * depend on where `nuxt dev` is started from.
+     * The directory Netlify applies on deploy, absolute so that it does not depend on where `nuxt dev` is started from.
      */
     migrationsDir: fileURLToPath(new URL('./netlify/database/migrations', import.meta.url)),
   },
@@ -93,9 +92,7 @@ export default defineNuxtConfig({
       options: { dataDir: 'idb://nuxt-pglite-docs' },
     },
     /**
-     * No PGlite on the server: the API routes use Netlify Database through
-     * `NETLIFY_DB_URL`, which the development socket sets in `nuxt dev` (the
-     * `netlify` provider) and Netlify sets in production.
+     * No PGlite on the server: the API routes use Netlify Database through `NETLIFY_DB_URL`, which the development socket sets in `nuxt dev` (the `netlify` provider) and Netlify sets in production.
      */
     server: {
       enabled: false,

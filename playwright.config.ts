@@ -8,15 +8,9 @@ const rootDir = fileURLToPath(new URL('./test/fixtures/app', import.meta.url))
 export const DEVTOOLS_TOKEN = 'nuxt-pglite-browser-tests'
 
 /**
- * Browser tests run against the app fixture, once built and once in
- * `nuxt dev`: the two serve PGlite, its worker and the packages the
- * config file imports through different pipelines. A third build runs the
- * instance in the tab, without the worker. The DevTools dock runs against the
- * fixtures with a server instance, one per Nitro major, and once with that
- * instance behind the development socket.
+ * Browser tests run against the app fixture, once built and once in `nuxt dev`: the two serve PGlite, its worker and the packages the config file imports through different pipelines. A third build runs the instance in the tab, without the worker. The DevTools dock runs against the fixtures with a server instance, one per Nitro major, and once with that instance behind the development socket.
  *
- * A project builds or starts its Nuxt once per worker, so each keeps to one
- * test file: Playwright may hand a second file to a second worker.
+ * A project builds or starts its Nuxt once per worker, so each keeps to one test file: Playwright may hand a second file to a second worker.
  */
 export default defineConfig<ConfigOptions>({
   testDir: './test/browser',
@@ -38,17 +32,14 @@ export default defineConfig<ConfigOptions>({
           rootDir,
           dev: true,
           /**
-           * The dev server runs in a temporary build directory. Its types go
-           * next to it: written to the fixture's `.nuxt`, they would point the
-           * generated `tsconfig`s at a directory removed after the run.
+           * The dev server runs in a temporary build directory. Its types go next to it: written to the fixture's `.nuxt`, they would point the generated `tsconfig`s at a directory removed after the run.
            */
           nuxtConfig: { typesDir: join(rootDir, '.nuxt/test/types') },
         },
       },
     },
     /**
-     * Dev servers started together race for the ports of Vite and of DevTools, and the loser's
-     * dock fails. Each project with one therefore runs after the one before it.
+     * Dev servers started together race for the ports of Vite and of DevTools, and the loser's dock fails. Each project with one therefore runs after the one before it.
      */
     devtools('devtools', 'devtools.test.ts', './test/fixtures/basic', { after: 'dev' }),
     devtools('devtools-nitro3', 'devtools.test.ts', './test/fixtures/nitro3', {

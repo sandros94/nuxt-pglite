@@ -21,14 +21,11 @@ let pool: DB | undefined
 let env: Promise<Partial<Cloudflare.Env> | undefined> | undefined
 
 /**
- * A client per request: Workers refuse a socket opened by another request.
- * Hyperdrive pools the connections, and Workers close the socket when the
- * request ends.
+ * A client per request: Workers refuse a socket opened by another request. Hyperdrive pools the connections, and Workers close the socket when the request ends.
  */
 async function connectRequest() {
   /**
-   * `cloudflare:workers` is a builtin on Workers and unresolvable on Node,
-   * where a `node-server` build reads `DATABASE_URL` instead.
+   * `cloudflare:workers` is a builtin on Workers and unresolvable on Node, where a `node-server` build reads `DATABASE_URL` instead.
    */
   env ??= import('cloudflare:workers').then(
     (m) => m.env,

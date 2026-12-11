@@ -1,6 +1,5 @@
 /**
- * No import of `definePGliteServerConfig`, as in an app: `loadPGliteConfig`
- * must handle that.
+ * No import of `definePGliteServerConfig`, as in an app: `loadPGliteConfig` must handle that.
  */
 export default definePGliteServerConfig({
   init: async (pg) => {

@@ -32,8 +32,7 @@ const CANCEL_REQUEST_CODE = 80877102
 const MAX_STARTUP_PACKET_LENGTH = 10000
 
 /**
- * `Int32(length) | Int32(code) | Int32(process id) | Int32(secret key)`, as the
- * keys of protocol 3.0 are 4 bytes long.
+ * `Int32(length) | Int32(code) | Int32(process id) | Int32(secret key)`, as the keys of protocol 3.0 are 4 bytes long.
  */
 const CANCEL_REQUEST_LENGTH = 16
 
@@ -46,8 +45,7 @@ export type TransactionStatus = 'I' | 'T' | 'E'
 const TRANSACTION_STATUS: Record<number, TransactionStatus> = { 0x49: 'I', 0x54: 'T', 0x45: 'E' }
 
 /**
- * Packets received before the handshake completes, the only ones without a
- * leading type byte.
+ * Packets received before the handshake completes, the only ones without a leading type byte.
  */
 export type StartupPacket =
   | { kind: 'ssl-request' }
@@ -56,8 +54,7 @@ export type StartupPacket =
   | { kind: 'startup'; protocolVersion: number }
 
 /**
- * Thrown for bytes that break the Postgres wire protocol. The socket server
- * ends the connection with its `code`, SQLSTATE 08P01 (`protocol_violation`).
+ * Thrown for bytes that break the Postgres wire protocol. The socket server ends the connection with its `code`, SQLSTATE 08P01 (`protocol_violation`).
  *
  * @example
  * ```ts
@@ -122,8 +119,7 @@ function int32(value: number): Uint8Array {
 }
 
 /**
- * `Byte1(type) | Int32(length) | body`, where `length` includes itself but not
- * the type byte.
+ * `Byte1(type) | Int32(length) | body`, where `length` includes itself but not the type byte.
  */
 function buildMessage(type: number, ...body: Uint8Array[]): Uint8Array {
   const payload = concatBytes(...body)
@@ -284,8 +280,7 @@ export function replaceQueryText(message: Uint8Array, sql: string): Uint8Array {
 }
 
 /**
- * PGlite has no COPY-in: forwarding one spins its wasm backend forever and
- * takes the whole process with it.
+ * PGlite has no COPY-in: forwarding one spins its wasm backend forever and takes the whole process with it.
  */
 const COPY_FROM_STDIN = /^\s*COPY\b[\s\S]*\bFROM\s+STDIN\b/iu
 
@@ -294,8 +289,7 @@ export function isCopyFromStdin(sql: string): boolean {
 }
 
 /**
- * Raised inside PGlite, so the error and the transaction state it leaves are
- * the backend's own.
+ * Raised inside PGlite, so the error and the transaction state it leaves are the backend's own.
  */
 export const COPY_FROM_STDIN_REJECTION =
   "DO $$ BEGIN RAISE EXCEPTION 'COPY FROM STDIN is not supported by PGlite' USING ERRCODE = '0A000'; END $$"
@@ -309,8 +303,7 @@ const SQL_STATEMENT_NAME =
   /^(\s*(?:PREPARE|EXECUTE|DEALLOCATE(?:\s+PREPARE)?)\s+)("(?:[^"]|"")+"|[\p{L}_][\p{L}\p{N}_$]*)/iu
 
 /**
- * Prefixes the name in `PREPARE`, `EXECUTE` and `DEALLOCATE`, and limits
- * `DEALLOCATE ALL` to the prefixed statements.
+ * Prefixes the name in `PREPARE`, `EXECUTE` and `DEALLOCATE`, and limits `DEALLOCATE ALL` to the prefixed statements.
  */
 export function rewriteSqlStatementName(sql: string, prefix: string): string {
   const match = SQL_STATEMENT_NAME.exec(sql)
@@ -337,8 +330,7 @@ export interface ListenStatement {
 }
 
 /**
- * A single LISTEN / UNLISTEN, as drivers send it. It does not recognise
- * multi-statement strings or statements built inside functions.
+ * A single LISTEN / UNLISTEN, as drivers send it. It does not recognise multi-statement strings or statements built inside functions.
  */
 export function parseListenStatement(sql: string): ListenStatement | undefined {
   const match =
@@ -411,8 +403,7 @@ function digest(bytes: Uint8Array): string {
 }
 
 /**
- * Covers Parse, Bind, Describe ('S') and Close ('S'). Other messages and the
- * unnamed statement pass through.
+ * Covers Parse, Bind, Describe ('S') and Close ('S'). Other messages and the unnamed statement pass through.
  */
 export function rewriteStatementName(
   message: Uint8Array,
@@ -431,8 +422,7 @@ export function rewriteStatementName(
   }
 
   /**
-   * Postgres keys statements on their first 63 bytes: a long name becomes a
-   * digest, or the prefix could make two of them collide.
+   * Postgres keys statements on their first 63 bytes: a long name becomes a digest, or the prefix could make two of them collide.
    */
   const original = message.subarray(start, end)
   const name = concatBytes(

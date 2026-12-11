@@ -15,29 +15,24 @@ export interface MigrationLogger {
 /** Options of `applyMigrations()`. */
 export interface ApplyMigrationsOptions {
   /**
-   * Table that records the applied migrations, as `table` or `schema.table`,
-   * in lowercase. The default is the table Netlify Database uses.
+   * Table that records the applied migrations, as `table` or `schema.table`, in lowercase. The default is the table Netlify Database uses.
    * @default 'netlify.migrations'
    */
   table?: string
 
   /**
-   * Table that records each applied migration's digest, to detect files
-   * edited or removed after they were applied. Pass `false` to skip the
-   * check, or a table name, as `table` or `schema.table`.
+   * Table that records each applied migration's digest, to detect files edited or removed after they were applied. Pass `false` to skip the check, or a table name, as `table` or `schema.table`.
    * @default 'nuxt_pglite.migration_digest'
    */
   digests?: boolean | string
 
   /**
-   * Applies the migrations up to and including this one. Give its full name,
-   * or the part before an `_`, such as a drizzle-kit timestamp.
+   * Applies the migrations up to and including this one. Give its full name, or the part before an `_`, such as a drizzle-kit timestamp.
    */
   target?: string
 
   /**
-   * Receives a message for each applied migration, and a warning when
-   * `applyMigrations()` records digests for migrations applied without one.
+   * Receives a message for each applied migration, and a warning when `applyMigrations()` records digests for migrations applied without one.
    * @default silent
    */
   logger?: MigrationLogger
@@ -47,17 +42,14 @@ const DEFAULT_TABLE = 'netlify.migrations'
 const DEFAULT_DIGEST_TABLE = 'nuxt_pglite.migration_digest'
 
 /**
- * Lowercase only: names are quoted, so a mixed-case one would name a different
- * table from the same text unquoted in SQL.
+ * Lowercase only: names are quoted, so a mixed-case one would name a different table from the same text unquoted in SQL.
  */
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/
 
 const SILENT: MigrationLogger = { info: () => {}, warn: () => {} }
 
 /**
- * Serialises appliers on the same database, whatever their tables: the first
- * 8 bytes of sha256('nuxt-pglite:migrations'), as a signed bigint. Taken per
- * transaction, and reentrant within PGlite's single session.
+ * Serialises appliers on the same database, whatever their tables: the first 8 bytes of sha256('nuxt-pglite:migrations'), as a signed bigint. Taken per transaction, and reentrant within PGlite's single session.
  */
 const LOCK = `SELECT pg_advisory_xact_lock(5111100116632684462)`
 
@@ -68,20 +60,13 @@ interface Table {
 }
 
 /**
- * Applies the migrations in `dir` that are not applied yet, in name order, as
- * Netlify Database does at deploy time. Each runs in its own transaction with
- * its tracking row. Resolves with the names it applied. See
- * `readMigrations()` for the folder layout.
+ * Applies the migrations in `dir` that are not applied yet, in name order, as Netlify Database does at deploy time. Each runs in its own transaction with its tracking row. Resolves with the names it applied. See `readMigrations()` for the folder layout.
  *
- * Concurrent calls on the same database, from several processes included,
- * never apply a migration twice.
+ * Concurrent calls on the same database, from several processes included, never apply a migration twice.
  *
- * @throws {MigrationDriftError} Before running anything, when an applied
- * migration's file was edited or removed since.
- * @throws {MigrationError} When a migration fails. The migrations after it do
- * not run.
- * @throws {Error} When `table` or `digests` is not a lowercase `table` or
- * `schema.table`, or `target` matches no migration or several.
+ * @throws {MigrationDriftError} Before running anything, when an applied migration's file was edited or removed since.
+ * @throws {MigrationError} When a migration fails. The migrations after it do not run.
+ * @throws {Error} When `table` or `digests` is not a lowercase `table` or `schema.table`, or `target` matches no migration or several.
  *
  * @example
  * ```ts

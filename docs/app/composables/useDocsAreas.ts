@@ -12,8 +12,7 @@ function firstPage(item: ContentNavigationItem): string {
 }
 
 /**
- * The top-level folders of the docs collection (Guide, Recipes, Reference),
- * each with its own sidebar. `area` is the one the route is in.
+ * The top-level folders of the docs collection (Guide, Recipes, Reference), each with its own sidebar. `area` is the one the route is in.
  */
 export function useDocsAreas() {
   const navigation = inject<Ref<ContentNavigationItem[] | null | undefined>>('navigation')

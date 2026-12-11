@@ -12,17 +12,14 @@ export default defineNuxtConfig({
   nitro: {
     preset: 'cloudflare_module',
     /**
-     * The preset's dev server runs in miniflare, which has no local Hyperdrive.
-     * On Node the app reaches the socket through `DATABASE_URL`.
+     * The preset's dev server runs in miniflare, which has no local Hyperdrive. On Node the app reaches the socket through `DATABASE_URL`.
      */
     devServer: { runner: 'node-worker' },
   },
 
   typescript: {
     /**
-     * Nuxt 5 checks `nuxt.config.ts` under `nodenext`, and the stubbed module's
-     * declarations re-export sources with extensionless relative imports.
-     * Remove once the playground uses a built module.
+     * Nuxt 5 checks `nuxt.config.ts` under `nodenext`, and the stubbed module's declarations re-export sources with extensionless relative imports. Remove once the playground uses a built module.
      */
     nodeTsConfig: {
       compilerOptions: { module: 'preserve', moduleResolution: 'bundler' },

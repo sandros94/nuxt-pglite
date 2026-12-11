@@ -68,9 +68,7 @@ export interface PruneOptions {
   /** Returns why a key of the config or of an override is refused, or `undefined` for a key they take. */
   refuse?: (key: string) => string | undefined
   /**
-   * Leaves out every statement the kept keys do not use, the ones that run
-   * when the file loads included. For a reader that takes some keys from a
-   * file written for another reader, whose globals it may lack.
+   * Leaves out every statement the kept keys do not use, the ones that run when the file loads included. For a reader that takes some keys from a file written for another reader, whose globals it may lack.
    */
   keysOnly?: boolean
 }
@@ -82,12 +80,9 @@ export interface Pruned {
 }
 
 /**
- * Drops from a config file the keys its reader does not use, then the imports
- * and functions only those keys used. Everything else stays as written, the
- * statements that run when the file loads included, unless `keysOnly` is set.
+ * Drops from a config file the keys its reader does not use, then the imports and functions only those keys used. Everything else stays as written, the statements that run when the file loads included, unless `keysOnly` is set.
  *
- * @throws {Error} When the default export is not an object literal, alone or
- * in the helper, or when its top level cannot be read key by key.
+ * @throws {Error} When the default export is not an object literal, alone or in the helper, or when its top level cannot be read key by key.
  */
 export function pruneConfig(code: string, filename: string, options: PruneOptions): Pruned {
   const { helpers, formerNames = [], misplaced = [], keep = () => true, keysOnly = false } = options
@@ -153,8 +148,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
 
     if (!keysOnly) {
       /**
-       * Only what runs nothing when the file loads may leave: a function, by
-       * declaration or as a variable's value. An export may have other readers.
+       * Only what runs nothing when the file loads may leave: a function, by declaration or as a variable's value. An export may have other readers.
        */
       if (statement.type === 'FunctionDeclaration' && statement.id) {
         bind(statement.id.name, { statement })
@@ -436,8 +430,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
   const output = new MagicString(code)
   const removed: Span[] = []
   /**
-   * Whether the last statement that stays has no `;` of its own: the one
-   * after it may have been what ended it.
+   * Whether the last statement that stays has no `;` of its own: the one after it may have been what ended it.
    */
   let isOpen = false
 
@@ -465,8 +458,7 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
       }
 
       /**
-       * Under `verbatimModuleSyntax`, an import left with inline types alone
-       * still loads its module. As a type import, it loads nothing.
+       * Under `verbatimModuleSyntax`, an import left with inline types alone still loads its module. As a type import, it loads nothing.
        */
       const isTypeOnly = specifiers.every(
         (specifier) => specifier.type === 'ImportSpecifier' && specifier.importKind === 'type',
@@ -640,8 +632,7 @@ function dropProperties(literal: ObjectExpression, keep: (key: string) => boolea
 }
 
 /**
- * The edits that remove the dropped items of a comma-separated list between
- * `start` and `end`, with the commas and comments around them.
+ * The edits that remove the dropped items of a comma-separated list between `start` and `end`, with the commas and comments around them.
  */
 function dropListItems(items: Span[], dropped: boolean[], start: number, end: number): Edit[] {
   const edits: Edit[] = []

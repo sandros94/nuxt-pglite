@@ -13,8 +13,7 @@ import type { PGliteSocketServer } from '../../../src/runtime/socket'
 const exec = promisify(execFile)
 
 /**
- * `psql` is a system package, not a dependency: its test is skipped where it
- * is not installed, except in CI.
+ * `psql` is a system package, not a dependency: its test is skipped where it is not installed, except in CI.
  */
 const hasPsql = await exec('psql', ['--version']).then(
   () => true,

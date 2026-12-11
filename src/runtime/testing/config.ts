@@ -6,16 +6,14 @@ import { importServerConfig } from '../config/load'
 import type { PGliteConfig } from '../core/config'
 
 /**
- * Nuxt's default `extensions`, in order. Not imported from `@nuxt/kit`, which
- * this entry does not depend on.
+ * Nuxt's default `extensions`, in order. Not imported from `@nuxt/kit`, which this entry does not depend on.
  */
 const EXTENSIONS = ['', '.mjs', '.js', '.cjs', '.mts', '.ts', '.cts', '.tsx', '.jsx']
 
 /** Options of `loadPGliteConfig()`. */
 export interface LoadPGliteConfigOptions {
   /**
-   * Import aliases the config file uses, such as `~~` or `#shared`: name to
-   * absolute path, as in `nuxt.options.alias`.
+   * Import aliases the config file uses, such as `~~` or `#shared`: name to absolute path, as in `nuxt.options.alias`.
    */
   alias?: Record<string, string>
 
@@ -27,15 +25,11 @@ export interface LoadPGliteConfigOptions {
 }
 
 /**
- * Loads the server instance's config file and returns what it exports, its
- * `$development` and `$production` overrides included.
+ * Loads the server instance's config file and returns what it exports, its `$development` and `$production` overrides included.
  *
- * `path` resolves from `rootDir`, with or without extension. The file may use
- * `definePGliteServerConfig` without importing it, and TypeScript loads on
- * any runtime.
+ * `path` resolves from `rootDir`, with or without extension. The file may use `definePGliteServerConfig` without importing it, and TypeScript loads on any runtime.
  *
- * @throws {Error} When no file exists at `path`, or the file holds a key it
- * does not take, such as `dataDir`.
+ * @throws {Error} When no file exists at `path`, or the file holds a key it does not take, such as `dataDir`.
  *
  * @example
  * ```ts
@@ -55,8 +49,7 @@ export async function loadPGliteConfig(
 ): Promise<PGliteConfig> {
   const file = await findConfigFile(isAbsolute(path) ? path : resolve(rootDir, path))
   /**
-   * Uncached: what the file imports is read again when edited between two
-   * loads in the same process (a watch run).
+   * Uncached: what the file imports is read again when edited between two loads in the same process (a watch run).
    */
   const jiti = createJiti(rootDir, { alias, moduleCache: false })
 

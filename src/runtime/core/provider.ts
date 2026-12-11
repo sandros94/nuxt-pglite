@@ -11,18 +11,12 @@ import type {
 import { createPGlite } from './instance'
 
 /**
- * Creates a provider that holds one PGlite instance, created on the first
- * `use()`. PGlite opens a data directory from one instance only, so share
- * one provider per data directory.
+ * Creates a provider that holds one PGlite instance, created on the first `use()`. PGlite opens a data directory from one instance only, so share one provider per data directory.
  *
- * - Pass the resolved config of a `PGlite` instance to create it with
- *   `PGlite.create()`, running its `init` and `dispose`. The provider first
- *   creates the missing parent directories of an on-disk `dataDir`.
- * - Pass `{ create, init?, dispose? }` to create the instance yourself, with
- *   `runtimeConfig` and `initScope` next to them.
+ * - Pass the resolved config of a `PGlite` instance to create it with `PGlite.create()`, running its `init` and `dispose`. The provider first creates the missing parent directories of an on-disk `dataDir`.
+ * - Pass `{ create, init?, dispose? }` to create the instance yourself, with `runtimeConfig` and `initScope` next to them.
  *
- * Either way, `init` and `dispose` receive the instance and a context that
- * holds `runtimeConfig`.
+ * Either way, `init` and `dispose` receive the instance and a context that holds `runtimeConfig`.
  *
  * @example
  * ```ts

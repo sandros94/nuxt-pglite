@@ -13,8 +13,7 @@ interface AppRoot extends Element {
 
 test.describe('the instance in a page', () => {
   /**
-   * A new browser context starts from an empty IndexedDB, where the app creates its database
-   * from scratch. These tests go on in one page, so each project pays for that once.
+   * A new browser context starts from an empty IndexedDB, where the app creates its database from scratch. These tests go on in one page, so each project pays for that once.
    */
   test.describe.configure({ mode: 'serial' })
 
@@ -64,8 +63,7 @@ test.describe('the instance in a page', () => {
     test.skip(test.info().project.name !== 'dev', 'DevTools is development tooling')
 
     /**
-     * The same path the DevTools iframe takes: the app's `NuxtApp`, under a
-     * `Symbol.for()` key.
+     * The same path the DevTools iframe takes: the app's `NuxtApp`, under a `Symbol.for()` key.
      */
     // The page loads the worker's part of the config once the tab asks, and not before.
     const workerConfig = page.waitForRequest(/pglite-config=worker/, { timeout: 5000 })

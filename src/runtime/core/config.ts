@@ -12,8 +12,7 @@ declare global {
   // oxlint-disable-next-line typescript/no-namespace -- an interface the host augments, as `NodeJS.ProcessEnv` is
   namespace NuxtPGlite {
     /**
-     * The type of `runtimeConfig` in `init` and `dispose`. Augment it to type
-     * what you pass as `runtimeConfig`.
+     * The type of `runtimeConfig` in `init` and `dispose`. Augment it to type what you pass as `runtimeConfig`.
      *
      * @example
      * ```ts
@@ -32,8 +31,7 @@ declare global {
 }
 
 /**
- * The PGlite options that are plain values. A config file does not take them:
- * whoever creates the instance passes them.
+ * The PGlite options that are plain values. A config file does not take them: whoever creates the instance passes them.
  */
 export const SERIALIZABLE_OPTIONS = [
   'dataDir',
@@ -61,8 +59,7 @@ export interface PGliteHookContext {
   /**
    * The runtime config at the time the hook reads it.
    *
-   * @throws {Error} When read and no `runtimeConfig` was given where the
-   * instance is created (`createPGliteProvider()`, `createTestDatabase()`).
+   * @throws {Error} When read and no `runtimeConfig` was given where the instance is created (`createPGliteProvider()`, `createTestDatabase()`).
    *
    * @example
    * ```ts
@@ -79,21 +76,15 @@ export interface PGliteHookContext {
 }
 
 /**
- * The hooks of an instance of type `I`. A config holds them, and so do the
- * options of `createPGliteProvider()` when you create the instance yourself.
+ * The hooks of an instance of type `I`. A config holds them, and so do the options of `createPGliteProvider()` when you create the instance yourself.
  */
 export interface PGliteHooks<I> {
   /**
-   * Runs once on each new instance, before its provider hands it out. Use it
-   * for `CREATE EXTENSION`, schema setup or seeding.
+   * Runs once on each new instance, before its provider hands it out. Use it for `CREATE EXTENSION`, schema setup or seeding.
    *
-   * - Use the `pg` it receives: inside `init`, the provider's `use()` rejects
-   *   or never resolves.
-   * - If it throws, the instance closes and the error reaches the caller.
-   *   The next `use()` tries again.
-   * - In the browser it runs once in each tab that creates the instance. When
-   *   tabs share one database, write it to run more than once
-   *   (`IF NOT EXISTS`).
+   * - Use the `pg` it receives: inside `init`, the provider's `use()` rejects or never resolves.
+   * - If it throws, the instance closes and the error reaches the caller. The next `use()` tries again.
+   * - In the browser it runs once in each tab that creates the instance. When tabs share one database, write it to run more than once (`IF NOT EXISTS`).
    *
    * @example
    * ```ts
@@ -114,8 +105,7 @@ export interface PGliteHooks<I> {
   init?: (pg: I, context: PGliteHookContext) => unknown
 
   /**
-   * Runs before the instance closes through its provider's `close()`. Use it
-   * to flush or clean up. The instance closes even when `dispose` throws.
+   * Runs before the instance closes through its provider's `close()`. Use it to flush or clean up. The instance closes even when `dispose` throws.
    *
    * @example
    * ```ts
@@ -130,9 +120,7 @@ export interface PGliteHooks<I> {
 }
 
 /**
- * Environment overrides of a config. At most one applies, and its keys
- * replace the config's keys of the same name: an `init` in `$development`
- * replaces the config's `init`.
+ * Environment overrides of a config. At most one applies, and its keys replace the config's keys of the same name: an `init` in `$development` replaces the config's `init`.
  *
  * @example
  * ```ts
@@ -157,9 +145,7 @@ export interface PGliteEnvOverrides<C> {
 }
 
 /**
- * The PGlite options that are plain values, such as `dataDir`. You pass them
- * to `resolvePGliteConfig()`. Every other option holds something to import,
- * and goes in the config file.
+ * The PGlite options that are plain values, such as `dataDir`. You pass them to `resolvePGliteConfig()`. Every other option holds something to import, and goes in the config file.
  */
 export type SerializablePGliteOptions = Pick<
   PGliteOptions,
@@ -167,10 +153,7 @@ export type SerializablePGliteOptions = Pick<
 >
 
 /**
- * The PGliteWorker options that are plain values. You pass them to
- * `resolvePGliteConfig()`. Every other option goes in the config file. A
- * `PGliteWorker` instance takes no `fs`, `parsers` or `serializers`: they
- * cannot be posted to its worker.
+ * The PGliteWorker options that are plain values. You pass them to `resolvePGliteConfig()`. Every other option goes in the config file. A `PGliteWorker` instance takes no `fs`, `parsers` or `serializers`: they cannot be posted to its worker.
  */
 export type SerializablePGliteWorkerOptions = Pick<
   PGliteWorkerOptions,
@@ -182,25 +165,19 @@ export type PGliteInstanceFor<C extends { extensions?: Extensions }> = PGlite &
   PGliteInterfaceExtensions<C['extensions']>
 
 /**
- * The type of the instance a config creates in a worker. The
- * `mainThreadExtensions` add their namespaces to it. The `extensions` stay in
- * the worker.
+ * The type of the instance a config creates in a worker. The `mainThreadExtensions` add their namespaces to it. The `extensions` stay in the worker.
  */
 export type PGliteWorkerInstanceFor<C extends { mainThreadExtensions?: Extensions }> =
   PGliteWorker & PGliteInterfaceExtensions<C['mainThreadExtensions']>
 
 /**
- * The config a `PGlite` instance is created from: every PGlite option plus
- * `init`, `dispose` and `devtoolsActions`. `createPGliteProvider()` takes it.
- * Write it as one object, or build it with `resolvePGliteConfig()` from a
- * {@link PGliteConfig} and the plain options.
+ * The config a `PGlite` instance is created from: every PGlite option plus `init`, `dispose` and `devtoolsActions`. `createPGliteProvider()` takes it. Write it as one object, or build it with `resolvePGliteConfig()` from a {@link PGliteConfig} and the plain options.
  */
 export interface ResolvedPGliteConfig<E extends Extensions = {}>
   extends PGliteOptions<E>, PGliteHooks<PGliteInstanceFor<{ extensions?: E }>> {
   // `NoInfer`: an action typed for fewer extensions must not narrow the config's own.
   /**
-   * Tasks to run on demand against this instance, which a development tool of
-   * the host lists and runs. Each `run` receives `{ pg }`.
+   * Tasks to run on demand against this instance, which a development tool of the host lists and runs. Each `run` receives `{ pg }`.
    *
    * @example
    * ```ts
@@ -229,11 +206,7 @@ type ConfigKeys<E extends Extensions> = Omit<
 }
 
 /**
- * What a config file exports for a `PGlite` instance: its extensions, its
- * `init`, `dispose` and `devtoolsActions`, and the PGlite options that hold
- * something to import (`fs`, `loadDataDir`, `parsers`, `serializers`). It
- * takes no plain value such as `dataDir`: pass those to
- * `resolvePGliteConfig()`.
+ * What a config file exports for a `PGlite` instance: its extensions, its `init`, `dispose` and `devtoolsActions`, and the PGlite options that hold something to import (`fs`, `loadDataDir`, `parsers`, `serializers`). It takes no plain value such as `dataDir`: pass those to `resolvePGliteConfig()`.
  *
  * @example
  * ```ts
@@ -250,10 +223,7 @@ export type PGliteConfig<E extends Extensions = {}> = ConfigKeys<E> &
   PGliteEnvOverrides<ConfigKeys<E>>
 
 /**
- * The config a `PGliteWorker` instance is created from: the PGliteWorker
- * options plus the keys of {@link PGliteWorkerConfig}. `I` is the instance
- * its hooks and actions receive: the worker's by default. A host that may
- * create the instance some other way states its own.
+ * The config a `PGliteWorker` instance is created from: the PGliteWorker options plus the keys of {@link PGliteWorkerConfig}. `I` is the instance its hooks and actions receive: the worker's by default. A host that may create the instance some other way states its own.
  */
 export interface ResolvedPGliteWorkerConfig<
   E extends Extensions = {},
@@ -273,8 +243,7 @@ export interface ResolvedPGliteWorkerConfig<
   mainThreadExtensions?: M
   // `NoInfer`, as in `ResolvedPGliteConfig`.
   /**
-   * Tasks to run on demand against this instance, which a development tool of
-   * the host lists and runs. Each `run` receives `{ pg }` and runs in the tab.
+   * Tasks to run on demand against this instance, which a development tool of the host lists and runs. Each `run` receives `{ pg }` and runs in the tab.
    *
    * @example
    * ```ts
@@ -305,13 +274,9 @@ type WorkerConfigKeys<E extends Extensions, M extends Extensions, I> = Omit<
 }
 
 /**
- * What a config file exports for a `PGliteWorker` instance: its `extensions`
- * and `mainThreadExtensions`, its `init`, `dispose` and `devtoolsActions`,
- * and `loadDataDir`. It takes no plain value such as `dataDir`, and nothing
- * that cannot be posted to a worker (`fs`, `parsers`, `serializers`).
+ * What a config file exports for a `PGliteWorker` instance: its `extensions` and `mainThreadExtensions`, its `init`, `dispose` and `devtoolsActions`, and `loadDataDir`. It takes no plain value such as `dataDir`, and nothing that cannot be posted to a worker (`fs`, `parsers`, `serializers`).
  *
- * `definePGliteConfig()` types a `PGlite` instance's config. For this one,
- * check the object against the type.
+ * `definePGliteConfig()` types a `PGlite` instance's config. For this one, check the object against the type.
  *
  * @example
  * ```ts
@@ -333,12 +298,9 @@ export type PGliteWorkerConfig<
 > = WorkerConfigKeys<E, M, I> & PGliteEnvOverrides<WorkerConfigKeys<E, M, I>>
 
 /**
- * Declares the config of a `PGlite` instance and infers its extensions, so
- * that `init`, `dispose` and the instance are typed with them. Returns the
- * config unchanged.
+ * Declares the config of a `PGlite` instance and infers its extensions, so that `init`, `dispose` and the instance are typed with them. Returns the config unchanged.
  *
- * The config takes no plain value such as `dataDir`: pass them where you
- * create the instance.
+ * The config takes no plain value such as `dataDir`: pass them where you create the instance.
  *
  * @example
  * ```ts
@@ -369,11 +331,7 @@ export interface ResolvePGliteConfigOptions<O = SerializablePGliteOptions> {
 }
 
 /**
- * Returns the config an instance is created from: `options`, then the
- * config's keys, then the override `dev` selects. Without `dev`, no override
- * applies. It takes the config of either kind of instance, and returns the
- * resolved config of the same kind. Pass a `PGlite` instance's to
- * `createPGliteProvider()`.
+ * Returns the config an instance is created from: `options`, then the config's keys, then the override `dev` selects. Without `dev`, no override applies. It takes the config of either kind of instance, and returns the resolved config of the same kind. Pass a `PGlite` instance's to `createPGliteProvider()`.
  *
  * @example
  * ```ts

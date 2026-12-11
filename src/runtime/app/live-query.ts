@@ -114,17 +114,12 @@ function useLiveQueryImpl<T = { [key: string]: unknown }>(
 }
 
 /**
- * Runs a live query in the browser and returns `rows`, `fields` and `blob` as
- * read-only refs. They are `undefined` until the first result arrives, then
- * update whenever the tables the query reads change.
+ * Runs a live query in the browser and returns `rows`, `fields` and `blob` as read-only refs. They are `undefined` until the first result arrives, then update whenever the tables the query reads change.
  *
- * - Needs the `live` extension in `mainThreadExtensions`, in `pglite.config.ts` of
- *   the app directory.
- * - `query` and each parameter may be a plain value, a ref or a getter. When
- *   one of them changes, the query runs again.
+ * - Needs the `live` extension in `mainThreadExtensions`, in `pglite.config.ts` of the app directory.
+ * - `query` and each parameter may be a plain value, a ref or a getter. When one of them changes, the query runs again.
  * - Unsubscribes when the calling component or effect scope is disposed.
- * - Browser only: it throws during server-side rendering. Call it in a
- *   `.client.vue` component or under `<ClientOnly>`.
+ * - Browser only: it throws during server-side rendering. Call it in a `.client.vue` component or under `<ClientOnly>`.
  *
  * @example
  * ```vue
@@ -160,10 +155,7 @@ export function useLiveQuery<T = { [key: string]: unknown }>(
 }
 
 /**
- * Same as `useLiveQuery()`, with the query written as a tagged template.
- * Interpolated values are sent as query parameters, not concatenated. They
- * are read once: for parameters that change, call
- * `useLiveQuery(query, params)` with refs or getters.
+ * Same as `useLiveQuery()`, with the query written as a tagged template. Interpolated values are sent as query parameters, not concatenated. They are read once: for parameters that change, call `useLiveQuery(query, params)` with refs or getters.
  *
  * @example
  * ```ts
@@ -180,10 +172,7 @@ useLiveQuery.sql = function <T = { [key: string]: unknown }>(
 }
 
 /**
- * Same as `useLiveQuery()`, but diffs each new result against the previous
- * one by `key`, a column with a unique value per row. Prefer it for large
- * results that change a few rows at a time. Needs the `live` extension in
- * `mainThreadExtensions`.
+ * Same as `useLiveQuery()`, but diffs each new result against the previous one by `key`, a column with a unique value per row. Prefer it for large results that change a few rows at a time. Needs the `live` extension in `mainThreadExtensions`.
  *
  * @example
  * ```ts

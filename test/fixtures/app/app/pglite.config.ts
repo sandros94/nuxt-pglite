@@ -1,8 +1,7 @@
 import { live } from '@electric-sql/pglite/live'
 import { vector } from '@electric-sql/pglite-pgvector'
 /**
- * A CommonJS package, which the browser can only load once Vite has
- * pre-bundled it.
+ * A CommonJS package, which the browser can only load once Vite has pre-bundled it.
  */
 import dayjs from 'dayjs'
 

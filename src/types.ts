@@ -43,15 +43,12 @@ export interface ModuleSocketOptions {
    */
   host?: string
   /**
-   * Port to listen on. Pin it when external tools (`drizzle-kit`, `psql`)
-   * need a fixed URL.
+   * Port to listen on. Pin it when external tools (`drizzle-kit`, `psql`) need a fixed URL.
    * @default 0 (a free port)
    */
   port?: number
   /**
-   * Directory to serve a Unix socket from, instead of `host`. A relative path
-   * resolves from the root directory. The socket file is
-   * `.s.PGSQL.<port>`, with port 5432 unless `port` is set.
+   * Directory to serve a Unix socket from, instead of `host`. A relative path resolves from the root directory. The socket file is `.s.PGSQL.<port>`, with port 5432 unless `port` is set.
    */
   path?: string
   /**
@@ -61,9 +58,7 @@ export interface ModuleSocketOptions {
    * - A map gives each variable a string, or a function of the URL.
    * - `false` sets nothing.
    *
-   * A variable is set only when it is unset or empty, so a database URL you
-   * already configured wins. Once the dev server is up, a warning names each
-   * variable that does not hold the socket's value.
+   * A variable is set only when it is unset or empty, so a database URL you already configured wins. Once the dev server is up, a warning names each variable that does not hold the socket's value.
    * @default 'DATABASE_URL'
    *
    * @example
@@ -80,8 +75,7 @@ export interface ModuleSocketOptions {
    */
   env?: string | false | PGliteSocketEnv
   /**
-   * Sets the variables a hosting provider sets for its database, instead of
-   * `DATABASE_URL`. The variables in `env` override them.
+   * Sets the variables a hosting provider sets for its database, instead of `DATABASE_URL`. The variables in `env` override them.
    *
    * - `netlify`: `NETLIFY_DB_URL` and `NETLIFY_DB_DRIVER=server`.
    *
@@ -94,22 +88,17 @@ export interface ModuleSocketOptions {
    */
   provider?: PGliteSocketProvider
   /**
-   * Maximum number of clients connected at once. The socket refuses clients
-   * past it with SQLSTATE 53300.
+   * Maximum number of clients connected at once. The socket refuses clients past it with SQLSTATE 53300.
    * @default Infinity
    */
   maxConnections?: number
   /**
-   * Milliseconds a client may stay idle inside a transaction before the socket
-   * disconnects it and rolls back its transaction. `0` disables the timeout.
+   * Milliseconds a client may stay idle inside a transaction before the socket disconnects it and rolls back its transaction. `0` disables the timeout.
    * @default 0
    */
   idleInTransactionTimeout?: number
   /**
-   * Actions listed in the PGlite tab of Nuxt DevTools and in the terminal
-   * picker. They run in the `nuxt dev` process and reach the database through
-   * the socket URL. Other modules add theirs with the
-   * `pglite:devtools:actions` hook.
+   * Actions listed in the PGlite tab of Nuxt DevTools and in the terminal picker. They run in the `nuxt dev` process and reach the database through the socket URL. Other modules add theirs with the `pglite:devtools:actions` hook.
    *
    * @example
    * ```ts
@@ -164,16 +153,13 @@ export interface PGliteSocketActionContext {
   /** Connection URL of the development socket. */
   socketUrl: string
   /**
-   * The variables the socket set, with their values. Spread them into the
-   * environment of a command so it reaches the socket as the app does.
+   * The variables the socket set, with their values. Spread them into the environment of a command so it reaches the socket as the app does.
    */
   env: Record<string, string>
   /** Data directory the socket serves. `undefined` for an in-memory database. */
   dataDir?: string
   /**
-   * The terminals of Nuxt DevTools. Its `startChildProcess()` starts a
-   * long-running command and streams its output to a terminal there.
-   * `undefined` until DevTools is ready, and in an app that does not install it.
+   * The terminals of Nuxt DevTools. Its `startChildProcess()` starts a long-running command and streams its output to a terminal there. `undefined` until DevTools is ready, and in an app that does not install it.
    */
   terminals: DevToolsTerminalHost | undefined
   /** The `nuxt dev` terminal. Use it to prompt or notify. */
@@ -182,27 +168,19 @@ export interface PGliteSocketActionContext {
 }
 
 /**
- * An action that runs in the `nuxt dev` process and reaches the database
- * through the socket URL, such as a CLI, a migration or a database studio.
- * See {@link ModuleSocketOptions.devtoolsActions}.
+ * An action that runs in the `nuxt dev` process and reaches the database through the socket URL, such as a CLI, a migration or a database studio. See {@link ModuleSocketOptions.devtoolsActions}.
  */
 export type PGliteSocketAction = PGliteAction<PGliteSocketActionContext>
 
 /** Options of the server instance, set as `pglite.server` in `nuxt.config`. */
 export interface ModuleServerOptions {
   /**
-   * Registers `usePGlite()` in Nitro and bundles PGlite into the server.
-   * Disable it to keep PGlite out of the build, for example when only the
-   * development socket should run PGlite.
+   * Registers `usePGlite()` in Nitro and bundles PGlite into the server. Disable it to keep PGlite out of the build, for example when only the development socket should run PGlite.
    * @default true
    */
   enabled: boolean
   /**
-   * The plain PGlite options of the server instance, such as `dataDir`. What
-   * holds something to import (`extensions`, `init`) goes in
-   * `pglite.config.ts`, in the server directory. A relative `dataDir`
-   * resolves from the root directory. Set `NUXT_PGLITE_DATA_DIR` to override
-   * `dataDir` at runtime. Unset, `dataDir` is `.data/pglite`.
+   * The plain PGlite options of the server instance, such as `dataDir`. What holds something to import (`extensions`, `init`) goes in `pglite.config.ts`, in the server directory. A relative `dataDir` resolves from the root directory. Set `NUXT_PGLITE_DATA_DIR` to override `dataDir` at runtime. Unset, `dataDir` is `.data/pglite`.
    * @default {}
    *
    * @example
@@ -214,8 +192,7 @@ export interface ModuleServerOptions {
    */
   options: SerializablePGliteOptions
   /**
-   * Creates the instance when the server starts, instead of on the first
-   * `usePGlite()`.
+   * Creates the instance when the server starts, instead of on the first `usePGlite()`.
    * @default false
    */
   eager: boolean
@@ -224,16 +201,12 @@ export interface ModuleServerOptions {
 /** Options of the in-browser instance, set as `pglite.app` in `nuxt.config`. */
 export interface ModuleAppOptions {
   /**
-   * Registers the in-browser instance, `usePGlite()`, `useLiveQuery()` and
-   * `useLiveIncrementalQuery()` in the app. Needs the Vite builder.
+   * Registers the in-browser instance, `usePGlite()`, `useLiveQuery()` and `useLiveIncrementalQuery()` in the app. Needs the Vite builder.
    * @default false
    */
   enabled: boolean
   /**
-   * The plain PGliteWorker options of the in-browser instance, such as
-   * `dataDir`. What holds something to import (`extensions`,
-   * `mainThreadExtensions`, `init`) goes in `pglite.config.ts`, in the app
-   * directory.
+   * The plain PGliteWorker options of the in-browser instance, such as `dataDir`. What holds something to import (`extensions`, `mainThreadExtensions`, `init`) goes in `pglite.config.ts`, in the app directory.
    * @default {}
    *
    * @example
@@ -245,18 +218,12 @@ export interface ModuleAppOptions {
    */
   options: SerializablePGliteWorkerOptions
   /**
-   * Creates the instance when the app loads, instead of on the first
-   * `usePGlite()`.
+   * Creates the instance when the app loads, instead of on the first `usePGlite()`.
    * @default false
    */
   eager: boolean
   /**
-   * Runs the instance in a Web Worker, shared between the tabs of the app.
-   * Set it to `false` to run the instance in the tab itself, where a worker is
-   * not an option, such as a test environment without `Worker`. The tabs then
-   * share nothing, and nothing coordinates two of them opening the same
-   * persistent `dataDir`. The module then ignores the worker's `id` and `meta`
-   * options. A build contains the code of only one of the two.
+   * Runs the instance in a Web Worker, shared between the tabs of the app. Set it to `false` to run the instance in the tab itself, where a worker is not an option, such as a test environment without `Worker`. The tabs then share nothing, and nothing coordinates two of them opening the same persistent `dataDir`. The module then ignores the worker's `id` and `meta` options. A build contains the code of only one of the two.
    * @default true
    */
   worker: boolean
@@ -283,12 +250,7 @@ export interface ModuleOptions {
   /** The in-browser instance, reached with `usePGlite()` in the app. */
   app?: Partial<ModuleAppOptions>
   /**
-   * Serves the server instance, as `server.options` and the server's
-   * `pglite.config.ts` describe it, with its `$development` override, over the
-   * Postgres wire protocol in `nuxt dev`. Drivers and tools
-   * outside the app (`drizzle-kit`, `psql`) connect to it through a URL,
-   * which `useRuntimeConfig().pglite.url` and, by default, `DATABASE_URL`
-   * hold. Works with `server.enabled: false`.
+   * Serves the server instance, as `server.options` and the server's `pglite.config.ts` describe it, with its `$development` override, over the Postgres wire protocol in `nuxt dev`. Drivers and tools outside the app (`drizzle-kit`, `psql`) connect to it through a URL, which `useRuntimeConfig().pglite.url` and, by default, `DATABASE_URL` hold. Works with `server.enabled: false`.
    * @default false
    *
    * @example
@@ -301,8 +263,7 @@ export interface ModuleOptions {
    */
   socket?: boolean | ModuleSocketOptions
   /**
-   * Adds the PGlite tab to Nuxt DevTools in `nuxt dev`, when DevTools is
-   * enabled.
+   * Adds the PGlite tab to Nuxt DevTools in `nuxt dev`, when DevTools is enabled.
    * @default true
    */
   devtools?: boolean
@@ -311,8 +272,7 @@ export interface ModuleOptions {
 /** Hooks `nuxt-pglite` calls during `nuxt dev`. */
 export interface ModuleHooks {
   /**
-   * Collects the `socket` actions once every module is set up. Push yours to
-   * the array. Called only while the development socket runs.
+   * Collects the `socket` actions once every module is set up. Push yours to the array. Called only while the development socket runs.
    *
    * @example
    * ```ts
@@ -328,8 +288,7 @@ export interface ModuleHooks {
    */
   'pglite:devtools:actions': (actions: PGliteSocketAction[]) => HookResult
   /**
-   * Opens the action picker in the terminal. Registered only in an
-   * interactive `nuxt dev` with actions to pick from.
+   * Opens the action picker in the terminal. Registered only in an interactive `nuxt dev` with actions to pick from.
    *
    * @example
    * ```ts
@@ -352,8 +311,7 @@ export interface ModuleRuntimeConfig {
     /** Connection URL of the development socket. Empty when it does not run. */
     url: string
     /**
-     * Overrides the server instance's `dataDir` at runtime. Set it with
-     * `NUXT_PGLITE_DATA_DIR`.
+     * Overrides the server instance's `dataDir` at runtime. Set it with `NUXT_PGLITE_DATA_DIR`.
      */
     dataDir: string
   }
