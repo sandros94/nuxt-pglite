@@ -25,7 +25,7 @@ import { createHookContext, resolvePGliteConfig } from './runtime/core/config'
 import type {
   PGliteHookContext,
   PGliteRuntimeConfig,
-  ResolvedPGliteServerConfig,
+  ResolvedPGliteConfig,
   SerializablePGliteOptions,
 } from './runtime/core/config'
 import { createPGliteSocketServer } from './runtime/socket/server'
@@ -134,7 +134,7 @@ function addServerTypes(configPath: string | undefined, resolver: Resolver) {
           `  export const devSecret: string | undefined`,
           configPath
             ? `  const config: import('${corePathForTypes(resolver, './runtime/server/config')}').ResolvedPGliteServerConfigOf<typeof import('${withoutExtension(configPath)}').default>`
-            : `  const config: import('${corePathForTypes(resolver, './runtime/server/config')}').ResolvedPGliteServerConfig`,
+            : `  const config: import('${corePathForTypes(resolver, './runtime/core/config')}').ResolvedPGliteConfig`,
           `  export default config`,
           `}`,
         ].join('\n'),
@@ -150,7 +150,7 @@ const REFUSAL_HINT = `Restart \`nuxt dev\` once the cause is fixed, or run the "
 
 export interface RunningSocket {
   server: PGliteSocketServer
-  config: ResolvedPGliteServerConfig
+  config: ResolvedPGliteConfig
   dataDir: string | undefined
   /** The variables the socket set, with their values. */
   env: Record<string, string>

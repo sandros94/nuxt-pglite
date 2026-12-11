@@ -2,7 +2,7 @@ import { access, lstat, readdir, rm } from 'node:fs/promises'
 import { join, resolve } from 'pathe'
 import type { PGlite } from '@electric-sql/pglite'
 
-import type { PGliteHookContext, ResolvedPGliteServerConfig } from './runtime/core/config'
+import type { PGliteHookContext, ResolvedPGliteConfig } from './runtime/core/config'
 import { createInstance } from './runtime/core/instance'
 import type { PGliteClass } from './runtime/core/instance'
 import { toHostDataDir } from './runtime/core/data-dir'
@@ -10,7 +10,7 @@ import { toHostDataDir } from './runtime/core/data-dir'
 /** Calls `release`, deletes the data directory and creates a new instance, throwing before `release` when the directory is not safe to delete. */
 export async function resetInstance(
   PGlite: PGliteClass,
-  config: ResolvedPGliteServerConfig,
+  config: ResolvedPGliteConfig,
   context: PGliteHookContext,
   release: () => Promise<void>,
 ): Promise<PGlite> {

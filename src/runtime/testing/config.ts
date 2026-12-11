@@ -3,7 +3,7 @@ import { isAbsolute, resolve } from 'node:path'
 import { createJiti } from 'jiti'
 
 import { importServerConfig } from '../config/load'
-import type { PGliteServerConfig } from '../core/config'
+import type { PGliteConfig } from '../core/config'
 
 /**
  * Nuxt's default `extensions`, in order. Not imported from `@nuxt/kit`, which
@@ -52,7 +52,7 @@ export interface LoadPGliteConfigOptions {
 export async function loadPGliteConfig(
   path: string,
   { alias, rootDir = process.cwd() }: LoadPGliteConfigOptions = {},
-): Promise<PGliteServerConfig> {
+): Promise<PGliteConfig> {
   const file = await findConfigFile(isAbsolute(path) ? path : resolve(rootDir, path))
   /**
    * Uncached: what the file imports is read again when edited between two

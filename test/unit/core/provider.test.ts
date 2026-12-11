@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 
 import {
   createPGliteProvider,
-  definePGliteServerConfig,
+  definePGliteConfig,
   resolvePGliteConfig,
 } from '../../../src/runtime/core'
 import type {
@@ -148,7 +148,7 @@ describe('createPGliteProvider with { create, init }', () => {
 describe('createPGliteProvider with a config', () => {
   it('creates a PGlite instance typed with the configured extensions', async () => {
     let disposed = false
-    const config = definePGliteServerConfig({
+    const config = definePGliteConfig({
       extensions: { live },
       init: async (pg) => {
         expectTypeOf(pg).toHaveProperty('live')

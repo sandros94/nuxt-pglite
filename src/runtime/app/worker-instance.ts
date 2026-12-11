@@ -1,6 +1,6 @@
 import { PGliteWorker } from '@electric-sql/pglite/worker'
 
-import type { PGliteAppWorkerInstanceFor } from './config'
+import type { PGliteWorkerInstanceFor } from '../core/config'
 import config from '#pglite/app-config'
 
 /**
@@ -8,7 +8,7 @@ import config from '#pglite/app-config'
  * instance. Functions cannot be posted to the worker, which loads
  * `extensions` from its own part of the config.
  */
-export function createInstance(): Promise<PGliteAppWorkerInstanceFor<typeof config>> {
+export function createInstance(): Promise<PGliteWorkerInstanceFor<typeof config>> {
   const {
     init: _init,
     dispose: _dispose,

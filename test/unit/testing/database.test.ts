@@ -10,13 +10,13 @@ import { Client } from 'pg'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 
-import { definePGliteServerConfig, resolvePGliteConfig } from '../../../src/runtime/core/config'
+import { definePGliteConfig, resolvePGliteConfig } from '../../../src/runtime/core/config'
 import { createTestDatabase, loadPGliteConfig } from '../../../src/runtime/testing'
 import type { TestDatabase } from '../../../src/runtime/testing'
 import { loadNuxtTestOptions } from '../../../src/runtime/testing/nuxt'
 import { definePGliteGlobalSetup } from '../../../src/runtime/testing/vitest'
 
-const config = definePGliteServerConfig({
+const config = definePGliteConfig({
   extensions: { citext },
   init: async (pg) => {
     await pg.exec('CREATE EXTENSION IF NOT EXISTS citext')
@@ -314,7 +314,7 @@ describe('createTestDatabase', () => {
   })
 
   it('applies neither override, and the one a resolved config already holds', async () => {
-    const overrides = definePGliteServerConfig({
+    const overrides = definePGliteConfig({
       init: (pg) => pg.exec('CREATE TABLE base (id int)'),
       $development: { init: (pg) => pg.exec('CREATE TABLE development (id int)') },
       $production: { init: (pg) => pg.exec('CREATE TABLE production (id int)') },

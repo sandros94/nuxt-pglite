@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite'
 
-import type { PGliteAppMainThreadInstanceFor } from './config'
+import type { MainThreadInstanceFor } from './config'
 import config from '#pglite/app-config'
 import workerConfig from '#pglite/worker-config'
 
@@ -9,7 +9,7 @@ import workerConfig from '#pglite/worker-config'
  * instance in the tab, with the extensions of both parts of the config. `id`
  * and `meta` are worker options, so this leaves them out.
  */
-export function createInstance(): Promise<PGliteAppMainThreadInstanceFor<typeof config>> {
+export function createInstance(): Promise<MainThreadInstanceFor<typeof config>> {
   const {
     init: _init,
     dispose: _dispose,
@@ -28,5 +28,5 @@ export function createInstance(): Promise<PGliteAppMainThreadInstanceFor<typeof 
   return PGlite.create({
     ...options,
     extensions: { ...workerConfig.extensions, ...mainThreadExtensions },
-  }) as Promise<PGliteAppMainThreadInstanceFor<typeof config>>
+  }) as Promise<MainThreadInstanceFor<typeof config>>
 }

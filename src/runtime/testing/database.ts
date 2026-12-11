@@ -7,8 +7,8 @@ import type {
   PGliteHookContext,
   PGliteInstanceFor,
   PGliteRuntimeConfig,
-  PGliteServerConfig,
-  ResolvedPGliteServerConfig,
+  PGliteConfig,
+  ResolvedPGliteConfig,
   SerializablePGliteOptions,
 } from '../core/config'
 import { toHostDataDir } from '../core/data-dir'
@@ -52,7 +52,7 @@ export interface TestDatabaseOptions<E extends Extensions = {}> {
    * await createTestDatabase({ config: resolvePGliteConfig(config, { dev: true }) })
    * ```
    */
-  config?: PGliteServerConfig<E> | string
+  config?: PGliteConfig<E> | string
 
   /**
    * The plain PGlite options, as `pglite.server.options` holds them in
@@ -117,7 +117,7 @@ export interface TestDatabaseOptions<E extends Extensions = {}> {
 /** A test database returned by `createTestDatabase()`. */
 export interface TestDatabase<E extends Extensions = {}> {
   /** The PGlite instance, typed with the config's extensions. */
-  pg: PGliteInstanceFor<ResolvedPGliteServerConfig<E>>
+  pg: PGliteInstanceFor<ResolvedPGliteConfig<E>>
 
   /** Connection URL of the socket. `undefined` without `socket`. */
   url?: string
@@ -208,7 +208,7 @@ export async function createTestDatabase(options: TestDatabaseOptions = {}): Pro
    */
   const { fs: _fs, ...rest } = resolvePGliteConfig(loaded, { options: options.options })
   const path = toHostDataDir(dataDir)
-  const config: ResolvedPGliteServerConfig = {
+  const config: ResolvedPGliteConfig = {
     ...rest,
     dataDir: path ? resolve(rootDir, path) : dataDir,
   }
@@ -228,7 +228,7 @@ interface OpenOptions {
 /** Closes `pg` when serving it fails. */
 async function openDatabase(
   PGlite: PGliteClass,
-  config: ResolvedPGliteServerConfig,
+  config: ResolvedPGliteConfig,
   pg: PGlite,
   { socket, exportEnv, dispose, onClose }: OpenOptions,
 ): Promise<TestDatabase> {

@@ -1,6 +1,6 @@
 import type { Extensions } from '@electric-sql/pglite'
 
-import type { PGliteInstanceFor, ResolvedPGliteServerConfig } from './config'
+import type { PGliteInstanceFor, ResolvedPGliteConfig } from './config'
 import { createInstanceProvider } from './holder'
 import type {
   Closable,
@@ -52,14 +52,14 @@ import { createPGlite } from './instance'
  * ```
  */
 export function createPGliteProvider<E extends Extensions = {}>(
-  config: ResolvedPGliteServerConfig<E>,
+  config: ResolvedPGliteConfig<E>,
   options?: PGliteProviderConfigOptions,
-): PGliteProvider<PGliteInstanceFor<ResolvedPGliteServerConfig<E>>>
+): PGliteProvider<PGliteInstanceFor<ResolvedPGliteConfig<E>>>
 export function createPGliteProvider<T extends Closable>(
   options: PGliteProviderOptions<T>,
 ): PGliteProvider<T>
 export function createPGliteProvider(
-  input: ResolvedPGliteServerConfig | PGliteProviderOptions<Closable>,
+  input: ResolvedPGliteConfig | PGliteProviderOptions<Closable>,
   options: PGliteProviderConfigOptions = {},
 ): PGliteProvider<Closable> {
   return 'create' in input
@@ -68,9 +68,9 @@ export function createPGliteProvider(
 }
 
 function fromConfig<E extends Extensions>(
-  config: ResolvedPGliteServerConfig<E>,
+  config: ResolvedPGliteConfig<E>,
   options: PGliteProviderConfigOptions,
-): PGliteProviderOptions<PGliteInstanceFor<ResolvedPGliteServerConfig<E>>> {
+): PGliteProviderOptions<PGliteInstanceFor<ResolvedPGliteConfig<E>>> {
   return {
     ...options,
     create: async () => {

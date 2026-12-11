@@ -29,26 +29,6 @@ declare global {
      */
     // oxlint-disable-next-line typescript/no-empty-object-type
     interface RuntimeConfig {}
-
-    /**
-     * Where the in-browser instance runs. Left empty, it runs in a worker. In
-     * a Nuxt app with `pglite.app.worker` off, the module declares
-     * `worker: false` here, which types the instance as a `PGlite` in the tab.
-     * Outside Nuxt, declare it when you create the instance that way.
-     *
-     * @example
-     * ```ts
-     * declare global {
-     *   namespace NuxtPGlite {
-     *     interface App {
-     *       worker: false
-     *     }
-     *   }
-     * }
-     * ```
-     */
-    // oxlint-disable-next-line typescript/no-empty-object-type
-    interface App {}
   }
 }
 
@@ -116,11 +96,60 @@ export interface PGliteHookContext {
  */
 export interface PGliteHooks<I> {
   /**
-   * Runs once on each new instance, before it is handed out. If it throws,
-   * the instance closes and the error reaches the caller.
+   * Runs once on each new instance, before its provider hands it out. In a
+   * Nuxt app that is before `usePGlite()` returns it. Use it for
+   * `CREATE EXTENSION`, schema setup or seeding.
+   *
+   * - Use the `pg` it receives: on the server, `usePGlite()` rejects inside
+   *   `init`.
+   * - If it throws, the instance closes and the error reaches the caller.
+   *   The next `usePGlite()` tries again.
+   * - In the browser it runs once in each tab that creates the instance. Tabs
+   *   share one database, so write it to run more than once
+   *   (`IF NOT EXISTS`). Read `runtimeConfig.public` there.
+   * - With the development socket it runs while Nuxt sets up modules, so
+   *   runtime config that later modules add is not there yet.
+   *
+   * @example
+   * ```ts
+   * // server/pglite.config.ts
+   * import { citext } from '@electric-sql/pglite/contrib/citext'
+   *
+   * export default definePGliteServerConfig({
+   *   extensions: { citext },
+   *   init: async (pg) => {
+   *     await pg.exec(`
+   *       CREATE EXTENSION IF NOT EXISTS citext;
+   *       CREATE TABLE IF NOT EXISTS users (email citext PRIMARY KEY);
+   *     `)
+   *   },
+   * })
+   * ```
+   *
+   * @example
+   * ```ts
+   * // app/pglite.config.ts
+   * export default definePGliteAppConfig({
+   *   init: (pg) => pg.exec('CREATE TABLE IF NOT EXISTS items (id serial PRIMARY KEY, name text)'),
+   * })
+   * ```
    */
   init?: (pg: I, context: PGliteHookContext) => unknown
-  /** Runs before the instance closes through its provider. The instance closes even when it throws. */
+
+  /**
+   * Runs before the instance closes through its provider: on `close()`, and
+   * when a Nuxt app's server shuts down. Use it to flush or clean up. The
+   * instance closes even when `dispose` throws. The development socket closes
+   * its instance without calling it.
+   *
+   * @example
+   * ```ts
+   * // server/pglite.config.ts
+   * export default definePGliteServerConfig({
+   *   dispose: (pg) => pg.exec('DELETE FROM sessions WHERE expires_at < now()'),
+   * })
+   * ```
+   */
   dispose?: (pg: I, context: PGliteHookContext) => unknown
 }
 
@@ -180,68 +209,33 @@ export type SerializablePGliteWorkerOptions = Pick<
   Extract<keyof PGliteWorkerOptions, SerializableWorkerOption>
 >
 
+/** The type of the instance a config creates, extension namespaces included. */
+export type PGliteInstanceFor<C extends { extensions?: Extensions }> = PGlite &
+  PGliteInterfaceExtensions<C['extensions']>
+
 /**
- * The config a server instance is created from: every PGlite option plus
- * `init`, `dispose` and `devtoolsActions`. `createPGliteProvider()` takes it.
- * In a Nuxt app the module builds it from `pglite.server.options` and the
- * server's `pglite.config.ts`. Outside Nuxt, write it as one object, or build
- * it with `resolvePGliteConfig()`.
+ * The type of the instance a config creates in a worker. The
+ * `mainThreadExtensions` add their namespaces to it. The `extensions` stay in
+ * the worker.
  */
-export interface ResolvedPGliteServerConfig<E extends Extensions = {}> extends PGliteOptions<E> {
-  /**
-   * Runs once on each new instance, before `usePGlite()` returns it. Use it
-   * for `CREATE EXTENSION`, schema setup or seeding.
-   *
-   * - Use the `pg` it receives: `usePGlite()` rejects inside `init`.
-   * - If it throws, the instance closes and the error reaches the caller.
-   *   The next `usePGlite()` tries again.
-   * - With the development socket it runs while Nuxt sets up modules, so
-   *   runtime config that later modules add is not there yet.
-   *
-   * @example
-   * ```ts
-   * // server/pglite.config.ts
-   * import { citext } from '@electric-sql/pglite/contrib/citext'
-   *
-   * export default definePGliteServerConfig({
-   *   extensions: { citext },
-   *   init: async (pg) => {
-   *     await pg.exec(`
-   *       CREATE EXTENSION IF NOT EXISTS citext;
-   *       CREATE TABLE IF NOT EXISTS users (email citext PRIMARY KEY);
-   *     `)
-   *   },
-   * })
-   * ```
-   */
-  init?: (
-    pg: PGliteInstanceFor<ResolvedPGliteServerConfig<E>>,
-    context: PGliteHookContext,
-  ) => unknown
+export type PGliteWorkerInstanceFor<C extends { mainThreadExtensions?: Extensions }> =
+  PGliteWorker & PGliteInterfaceExtensions<C['mainThreadExtensions']>
 
+/**
+ * The config a `PGlite` instance is created from: every PGlite option plus
+ * `init`, `dispose` and `devtoolsActions`. `createPGliteProvider()` takes it.
+ * Write it as one object, or build it with `resolvePGliteConfig()` from a
+ * {@link PGliteConfig} and the plain options. In a Nuxt app the module builds
+ * the server instance's from `pglite.server.options` and the server's
+ * `pglite.config.ts`.
+ */
+export interface ResolvedPGliteConfig<E extends Extensions = {}>
+  extends PGliteOptions<E>, PGliteHooks<PGliteInstanceFor<{ extensions?: E }>> {
   /**
-   * Runs before the instance closes through its provider, for example when
-   * the server shuts down. Use it to flush or clean up. The instance closes
-   * even when `dispose` throws. The development socket closes its instance
-   * without calling it.
-   *
-   * @example
-   * ```ts
-   * // server/pglite.config.ts
-   * export default definePGliteServerConfig({
-   *   dispose: (pg) => pg.exec('DELETE FROM sessions WHERE expires_at < now()'),
-   * })
-   * ```
-   */
-  dispose?: (
-    pg: PGliteInstanceFor<ResolvedPGliteServerConfig<E>>,
-    context: PGliteHookContext,
-  ) => unknown
-
-  /**
-   * Actions listed in the PGlite tab of Nuxt DevTools and in the terminal
-   * picker. Each `run` receives `{ pg }`, this instance. They run only in
-   * `nuxt dev`, and a build leaves them out.
+   * Tasks to run on demand against this instance. Each `run` receives
+   * `{ pg }`. In a Nuxt app the PGlite tab of Nuxt DevTools and the terminal
+   * picker list them. They run only in `nuxt dev`, and a build leaves them
+   * out.
    *
    * @example
    * ```ts
@@ -257,96 +251,67 @@ export interface ResolvedPGliteServerConfig<E extends Extensions = {}> extends P
    * })
    * ```
    */
-  devtoolsActions?: PGliteServerAction<E>[]
+  devtoolsActions?: PGliteAction<{ pg: PGliteInstanceFor<{ extensions?: E }> }>[]
 }
 
-/** What the `run` of a server action receives. */
-export interface PGliteServerActionContext<E extends Extensions = {}> {
-  pg: PGliteInstanceFor<ResolvedPGliteServerConfig<E>>
-}
-
-/** An action that runs against the server instance. See {@link ResolvedPGliteServerConfig.devtoolsActions}. */
-export type PGliteServerAction<E extends Extensions = {}> = PGliteAction<
-  PGliteServerActionContext<E>
->
-
-/** The type of the instance a config creates, extension namespaces included. */
-export type PGliteInstanceFor<C extends { extensions?: Extensions }> = PGlite &
-  PGliteInterfaceExtensions<C['extensions']>
-
-type ServerConfigKeys<E extends Extensions> = Omit<
-  ResolvedPGliteServerConfig<E>,
+type ConfigKeys<E extends Extensions> = Omit<
+  ResolvedPGliteConfig<E>,
   SerializableOption | 'extensions'
 > & {
-  /** Postgres extensions of the server instance, such as `vector`. */
+  /** Postgres extensions of the instance, such as `vector`. */
   extensions?: E
 }
 
 /**
- * What the server's `pglite.config.ts` exports: the server instance's
- * extensions, its `init`, `dispose` and `devtoolsActions`, and the PGlite
- * options that hold something to import (`fs`, `loadDataDir`, `parsers`,
- * `serializers`). In a Nuxt app the file sits in the server directory, and
- * you set plain values such as `dataDir` in `nuxt.config`, under
+ * What a config file exports for a `PGlite` instance: its extensions, its
+ * `init`, `dispose` and `devtoolsActions`, and the PGlite options that hold
+ * something to import (`fs`, `loadDataDir`, `parsers`, `serializers`). It
+ * takes no plain value such as `dataDir`: pass those to
+ * `resolvePGliteConfig()`. In a Nuxt app this is the server's
+ * `pglite.config.ts`, and the plain values go in `nuxt.config`, under
  * `pglite.server.options`.
  *
  * @example
  * ```ts
- * // server/pglite.config.ts
  * import { vector } from '@electric-sql/pglite-pgvector'
+ * import { definePGliteConfig } from 'nuxt-pglite/core'
  *
- * export default definePGliteServerConfig({
+ * export default definePGliteConfig({
  *   extensions: { vector },
  *   init: (pg) => pg.exec('CREATE EXTENSION IF NOT EXISTS vector'),
  * })
  * ```
  */
-export type PGliteServerConfig<E extends Extensions = {}> = ServerConfigKeys<E> &
-  EnvOverrides<ServerConfigKeys<E>>
+export type PGliteConfig<E extends Extensions = {}> = ConfigKeys<E> & EnvOverrides<ConfigKeys<E>>
 
 /**
- * The config the in-browser instance is created from: the PGliteWorker
- * options plus the keys of {@link PGliteAppConfig}. The module builds it from
- * `pglite.app.options` and the app's `pglite.config.ts`.
+ * The config a `PGliteWorker` instance is created from: the PGliteWorker
+ * options plus the keys of {@link PGliteWorkerConfig}. `I` is the instance
+ * its hooks and actions receive: the worker's by default. A host that may
+ * create the instance some other way states its own, as the Nuxt module does
+ * with `pglite.app.worker` off.
  */
-export interface ResolvedPGliteAppConfig<
+export interface ResolvedPGliteWorkerConfig<
   E extends Extensions = {},
-  C extends Extensions = {},
-> extends Omit<
-  PGliteWorkerOptions,
-  // The options are posted to the worker, which a function does not survive.
-  'extensions' | 'fs' | 'pgDataProxyFs' | 'parsers' | 'serializers' | 'onStdout' | 'onStderr'
-> {
-  /** Postgres extensions, such as `vector`. They load in the worker, or in the tab with `pglite.app.worker` off. */
+  M extends Extensions = {},
+  I = PGliteWorkerInstanceFor<{ mainThreadExtensions?: M }>,
+>
+  extends
+    Omit<
+      PGliteWorkerOptions,
+      // The options are posted to the worker, which a function does not survive.
+      'extensions' | 'fs' | 'pgDataProxyFs' | 'parsers' | 'serializers' | 'onStdout' | 'onStderr'
+    >,
+    PGliteHooks<I> {
+  /** Postgres extensions, such as `vector`. They load in the worker. */
   extensions?: E
   /** Extensions that add a namespace to the instance, such as `live` or `electricSync`. They load in the tab. */
-  mainThreadExtensions?: C
+  mainThreadExtensions?: M
   /**
-   * Runs once in each tab that creates the instance, before `usePGlite()`
-   * returns it. Tabs share one database, so write it to run more than once
-   * (`IF NOT EXISTS`). Read `runtimeConfig.public` here.
-   *
-   * @example
-   * ```ts
-   * // app/pglite.config.ts
-   * export default definePGliteAppConfig({
-   *   init: (pg) => pg.exec('CREATE TABLE IF NOT EXISTS items (id serial PRIMARY KEY, name text)'),
-   * })
-   * ```
-   */
-  init?: (
-    pg: PGliteAppInstanceFor<ResolvedPGliteAppConfig<E, C>>,
-    context: PGliteHookContext,
-  ) => unknown
-  /** Runs before the instance closes through `pglite.close()`. The instance closes even when it throws. */
-  dispose?: (
-    pg: PGliteAppInstanceFor<ResolvedPGliteAppConfig<E, C>>,
-    context: PGliteHookContext,
-  ) => unknown
-  /**
-   * Actions listed in the PGlite tab of Nuxt DevTools. Each runs in the app's
-   * tab and receives `{ pg }`, the in-browser instance. They run only in
-   * `nuxt dev`, and a build leaves them out.
+   * Tasks to run on demand against this instance. Each `run` receives
+   * `{ pg }` and runs in the tab. In a Nuxt app the PGlite tab of Nuxt
+   * DevTools lists them. They run only in `nuxt dev`, and a build leaves them
+   * out.
    *
    * @example
    * ```ts
@@ -362,116 +327,65 @@ export interface ResolvedPGliteAppConfig<
    * })
    * ```
    */
-  devtoolsActions?: PGliteAppAction<C, E>[]
+  devtoolsActions?: PGliteAction<{ pg: I }>[]
 }
 
-/** What the `run` of an app action receives. */
-export interface PGliteAppActionContext<C extends Extensions = {}, E extends Extensions = {}> {
-  pg: PGliteAppInstanceFor<{ extensions?: E; mainThreadExtensions?: C }>
-}
-
-/** An action that runs against the in-browser instance. See {@link ResolvedPGliteAppConfig.devtoolsActions}. */
-export type PGliteAppAction<C extends Extensions = {}, E extends Extensions = {}> = PGliteAction<
-  PGliteAppActionContext<C, E>
->
-
-/**
- * The type of the in-browser instance a config creates in a worker. The
- * `mainThreadExtensions` add their namespaces to it. The `extensions` stay in
- * the worker.
- */
-export type PGliteAppWorkerInstanceFor<C extends { mainThreadExtensions?: Extensions }> =
-  PGliteWorker & PGliteInterfaceExtensions<C['mainThreadExtensions']>
-
-/**
- * The type of the in-browser instance a config creates in the tab, without a
- * worker. `extensions` and `mainThreadExtensions` both add their namespaces.
- */
-export type PGliteAppMainThreadInstanceFor<
-  C extends { extensions?: Extensions; mainThreadExtensions?: Extensions },
-> = PGlite &
-  PGliteInterfaceExtensions<C['extensions']> &
-  PGliteInterfaceExtensions<C['mainThreadExtensions']>
-
-/**
- * The type of the in-browser instance a config creates: the worker's, or the
- * tab's when {@link NuxtPGlite.App} declares `worker: false`.
- */
-export type PGliteAppInstanceFor<
-  C extends { extensions?: Extensions; mainThreadExtensions?: Extensions },
-> = NuxtPGlite.App extends { worker: false }
-  ? PGliteAppMainThreadInstanceFor<C>
-  : PGliteAppWorkerInstanceFor<C>
-
-type AppConfigKeys<E extends Extensions, C extends Extensions> = Omit<
-  ResolvedPGliteAppConfig<E, C>,
+type WorkerConfigKeys<E extends Extensions, M extends Extensions, I> = Omit<
+  ResolvedPGliteWorkerConfig<E, M, I>,
   SerializableWorkerOption | 'extensions' | 'mainThreadExtensions'
 > & {
-  /** Postgres extensions, such as `vector`. They load in the worker, or in the tab with `pglite.app.worker` off. */
+  /** Postgres extensions, such as `vector`. They load in the worker. */
   extensions?: E
   /** Extensions that add a namespace to the instance, such as `live` or `electricSync`. They load in the tab. */
-  mainThreadExtensions?: C
+  mainThreadExtensions?: M
 }
 
 /**
- * What the app's `pglite.config.ts` exports: the in-browser instance's
- * `extensions` and `mainThreadExtensions`, its `init`, `dispose` and
- * `devtoolsActions`, and `loadDataDir`. The file sits in the app directory.
- * You set plain values such as `dataDir` in `nuxt.config`, under
- * `pglite.app.options`.
+ * What a config file exports for a `PGliteWorker` instance: its `extensions`
+ * and `mainThreadExtensions`, its `init`, `dispose` and `devtoolsActions`,
+ * and `loadDataDir`. It takes no plain value such as `dataDir`, and nothing
+ * that cannot be posted to a worker (`fs`, `parsers`, `serializers`). In a
+ * Nuxt app this is the app's `pglite.config.ts`, written with
+ * `definePGliteAppConfig()`.
+ *
+ * `definePGliteConfig()` types a `PGlite` instance's config. For this one,
+ * check the object against the type.
  *
  * @example
  * ```ts
- * // app/pglite.config.ts
  * import { live } from '@electric-sql/pglite/live'
  * import { vector } from '@electric-sql/pglite-pgvector'
+ * import type { PGliteWorkerConfig } from 'nuxt-pglite/core'
  *
- * export default definePGliteAppConfig({
+ * export default {
  *   extensions: { vector },
  *   mainThreadExtensions: { live },
- * })
+ *   init: (pg) => pg.live.query('SELECT 1'),
+ * } satisfies PGliteWorkerConfig<{ vector: typeof vector }, { live: typeof live }>
  * ```
  */
-export type PGliteAppConfig<E extends Extensions = {}, C extends Extensions = {}> = AppConfigKeys<
-  E,
-  C
-> &
-  EnvOverrides<AppConfigKeys<E, C>>
+export type PGliteWorkerConfig<
+  E extends Extensions = {},
+  M extends Extensions = {},
+  I = PGliteWorkerInstanceFor<{ mainThreadExtensions?: M }>,
+> = WorkerConfigKeys<E, M, I> & EnvOverrides<WorkerConfigKeys<E, M, I>>
 
 /**
- * Declares the server instance's config and types `usePGlite()` with its
- * extensions. Returns the config unchanged.
+ * Declares the config of a `PGlite` instance and infers its extensions, so
+ * that `init`, `dispose` and the instance are typed with them. Returns the
+ * config unchanged.
  *
- * In a Nuxt app it is a global: use it in `pglite.config.ts`, in the server
- * directory, without an import. Elsewhere, import it from `nuxt-pglite/core`.
+ * In a Nuxt app, use `definePGliteServerConfig()` and
+ * `definePGliteAppConfig()` in the config files, where they are globals.
  *
- * In a Nuxt app, write the default export as
- * `export default definePGliteServerConfig({ … })` or as a plain object
- * literal. The build fails on any other default export, such as a variable or
- * another call, and on a spread or a computed key at the top level.
- *
- * The config takes no plain value such as `dataDir`. In a Nuxt app, set those
- * in `nuxt.config`, as `pglite.server.options`. Outside Nuxt, pass them where
- * you create the instance.
+ * The config takes no plain value such as `dataDir`: pass them where you
+ * create the instance.
  *
  * @example
  * ```ts
- * // server/pglite.config.ts
- * export default definePGliteServerConfig({
- *   init: (pg) => pg.exec('CREATE TABLE IF NOT EXISTS visits (id serial PRIMARY KEY)'),
- * })
- * ```
+ * import { createPGliteProvider, definePGliteConfig, resolvePGliteConfig } from 'nuxt-pglite/core'
  *
- * @example
- * ```ts
- * // outside Nuxt
- * import {
- *   createPGliteProvider,
- *   definePGliteServerConfig,
- *   resolvePGliteConfig,
- * } from 'nuxt-pglite/core'
- *
- * const config = definePGliteServerConfig({
+ * const config = definePGliteConfig({
  *   init: (pg) => pg.exec('CREATE TABLE IF NOT EXISTS visits (id serial PRIMARY KEY)'),
  * })
  *
@@ -481,52 +395,11 @@ export type PGliteAppConfig<E extends Extensions = {}, C extends Extensions = {}
  * ```
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function definePGliteServerConfig<E extends Extensions = {}>(
-  config: PGliteServerConfig<E>,
-): PGliteServerConfig<E> {
+export function definePGliteConfig<E extends Extensions = {}>(
+  config: PGliteConfig<E>,
+): PGliteConfig<E> {
   return config
 }
-
-/**
- * Declares the in-browser instance's config and types `usePGlite()` with its
- * `mainThreadExtensions`. Returns the config unchanged.
- *
- * In a Nuxt app it is a global: use it in `pglite.config.ts`, in the app
- * directory, without an import. The default export follows the rules of
- * {@link definePGliteServerConfig}, and plain values such as `dataDir` go in
- * `nuxt.config`, as `pglite.app.options`.
- *
- * @example
- * ```ts
- * // app/pglite.config.ts
- * import { live } from '@electric-sql/pglite/live'
- *
- * export default definePGliteAppConfig({
- *   mainThreadExtensions: { live },
- *   init: (pg) => pg.exec('CREATE TABLE IF NOT EXISTS items (id serial PRIMARY KEY, name text)'),
- * })
- * ```
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function definePGliteAppConfig<E extends Extensions = {}, C extends Extensions = {}>(
-  config: PGliteAppConfig<E, C>,
-): PGliteAppConfig<E, C> {
-  return config
-}
-
-/**
- * The type {@link resolvePGliteConfig} returns for what a config file
- * exports.
- */
-export type ResolvedPGliteServerConfigOf<C> = C extends { extensions?: infer E extends Extensions }
-  ? ResolvedPGliteServerConfig<E>
-  : ResolvedPGliteServerConfig
-
-/** The type {@link resolvePGliteConfig} returns for what the app's config file exports. */
-export type ResolvedPGliteAppConfigOf<C> = ResolvedPGliteAppConfig<
-  C extends { extensions?: infer E extends Extensions } ? E : {},
-  C extends { mainThreadExtensions?: infer M extends Extensions } ? M : {}
->
 
 /** The instance a config file is for. */
 export type PGliteConfigSide = 'server' | 'app'
@@ -565,15 +438,15 @@ export interface ResolvePGliteConfigOptions<
 /**
  * Returns the config an instance is created from: `options`, then the
  * config's keys, then the override `dev` selects. Without `dev`, no override
- * applies. It takes the config of either instance, and returns the resolved
- * config of the same one. Pass a server instance's to `createPGliteProvider()`
- * to use a config outside Nuxt.
+ * applies. It takes the config of either kind of instance, and returns the
+ * resolved config of the same kind. Pass a `PGlite` instance's to
+ * `createPGliteProvider()`.
  *
  * @example
  * ```ts
  * import { createPGliteProvider, resolvePGliteConfig } from 'nuxt-pglite/core'
  *
- * import config from './server/pglite.config'
+ * import config from './pglite.config'
  *
  * const pglite = createPGliteProvider(
  *   resolvePGliteConfig(config, { options: { dataDir: '.data/pglite' }, dev: true }),
@@ -582,13 +455,17 @@ export interface ResolvePGliteConfigOptions<
  * ```
  */
 export function resolvePGliteConfig<E extends Extensions = {}>(
-  config: PGliteServerConfig<E> | undefined,
+  config: PGliteConfig<E> | undefined,
   options?: ResolvePGliteConfigOptions,
-): ResolvedPGliteServerConfig<E>
-export function resolvePGliteConfig<E extends Extensions = {}, C extends Extensions = {}>(
-  config: PGliteAppConfig<E, C> | undefined,
+): ResolvedPGliteConfig<E>
+export function resolvePGliteConfig<
+  E extends Extensions = {},
+  M extends Extensions = {},
+  I = unknown,
+>(
+  config: PGliteWorkerConfig<E, M, I> | undefined,
   options?: ResolvePGliteConfigOptions<SerializablePGliteWorkerOptions>,
-): ResolvedPGliteAppConfig<E, C>
+): ResolvedPGliteWorkerConfig<E, M, I>
 export function resolvePGliteConfig(
   config: object | undefined,
   { options, dev }: ResolvePGliteConfigOptions<object> = {},

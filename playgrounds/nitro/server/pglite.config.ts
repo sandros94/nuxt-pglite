@@ -3,9 +3,9 @@
  * in the monorepo the stub's exports point at `.js` files that exist only as
  * `.ts`. A published install can use the package path.
  */
-import { definePGliteServerConfig } from '../../../src/runtime/core'
+import { definePGliteConfig } from '../../../src/runtime/core'
 
-export default definePGliteServerConfig({
+export default definePGliteConfig({
   init: (pg) =>
     pg.exec(`
       CREATE TABLE IF NOT EXISTS visits (

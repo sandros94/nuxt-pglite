@@ -1,6 +1,6 @@
 import type { Extensions, PGlite } from '@electric-sql/pglite'
 
-import type { PGliteHookContext, PGliteInstanceFor, ResolvedPGliteServerConfig } from './config'
+import type { PGliteHookContext, PGliteInstanceFor, ResolvedPGliteConfig } from './config'
 import { toHostDataDir } from './data-dir'
 
 /** The PGlite class, as the caller resolved it from its own dependencies. */
@@ -9,7 +9,7 @@ export type PGliteClass = Pick<typeof PGlite, 'create'>
 /** Creates an instance and runs `init` on it, closing the instance when `init` throws. */
 export async function createInstance(
   PGlite: PGliteClass,
-  config: ResolvedPGliteServerConfig,
+  config: ResolvedPGliteConfig,
   context: PGliteHookContext,
 ): Promise<PGlite> {
   const db = await createPGlite(PGlite, config)
@@ -26,8 +26,8 @@ export async function createInstance(
 /** Creates an instance, and first the missing parents of an on-disk `dataDir`, which PGlite does not create. */
 export async function createPGlite<E extends Extensions = {}>(
   PGlite: PGliteClass,
-  config: ResolvedPGliteServerConfig<E>,
-): Promise<PGliteInstanceFor<ResolvedPGliteServerConfig<E>>> {
+  config: ResolvedPGliteConfig<E>,
+): Promise<PGliteInstanceFor<ResolvedPGliteConfig<E>>> {
   // A custom `fs` takes the place of `dataDir`.
   const directory = config.fs ? undefined : toHostDataDir(config.dataDir)
   // A runtime without `node:fs` has no disk to prepare.

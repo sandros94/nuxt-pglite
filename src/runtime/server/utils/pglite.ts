@@ -2,10 +2,10 @@ import { useRuntimeConfig } from 'nuxt/server'
 
 import { createPGliteProvider } from '../../core/provider'
 import type { InitScope, PGliteProvider } from '../../core/holder'
-import type { PGliteInstanceFor } from '../config'
+import type { PGliteServerInstanceFor } from '../config'
 import config, { socketDataDir } from '#pglite/server-config'
 
-type Instance = PGliteInstanceFor<typeof config>
+type Instance = PGliteServerInstanceFor<typeof config>
 
 /** The server config with `NUXT_PGLITE_DATA_DIR` applied. */
 export function resolveServerConfig(): typeof config {

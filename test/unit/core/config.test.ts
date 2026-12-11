@@ -1,34 +1,29 @@
 import { MemoryFS } from '@electric-sql/pglite'
+import type { PGlite } from '@electric-sql/pglite'
 import { citext } from '@electric-sql/pglite/contrib/citext'
 import { live } from '@electric-sql/pglite/live'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
-import {
-  definePGliteAppConfig,
-  definePGliteServerConfig,
-  resolvePGliteConfig,
-} from '../../../src/runtime/core'
+import { definePGliteConfig, resolvePGliteConfig } from '../../../src/runtime/core'
 import type {
-  PGliteAppConfig,
-  PGliteAppInstanceFor,
-  PGliteAppMainThreadInstanceFor,
-  PGliteAppWorkerInstanceFor,
+  PGliteConfig,
   PGliteHookContext,
-  PGliteServerConfig,
+  PGliteWorkerConfig,
+  PGliteWorkerInstanceFor,
 } from '../../../src/runtime/core'
 
 const init = () => {}
 const seed = () => {}
 
-describe('definePGliteServerConfig', () => {
+describe('definePGliteConfig', () => {
   it('returns the config as it is', () => {
     const config = { init, $development: { init: seed } }
 
-    expect(definePGliteServerConfig(config)).toBe(config)
+    expect(definePGliteConfig(config)).toBe(config)
   })
 
   it('types the instance of every hook from the extensions, overrides included', () => {
-    definePGliteServerConfig({
+    definePGliteConfig({
       extensions: { live },
       init: (pg, context) => {
         expectTypeOf(pg.live).not.toBeAny()
@@ -46,31 +41,31 @@ describe('definePGliteServerConfig', () => {
   })
 
   it('takes what holds something to import, and no plain value', () => {
-    const imported: PGliteServerConfig = {
+    const imported: PGliteConfig = {
       fs: new MemoryFS(),
       parsers: { 20: (value) => BigInt(value) },
       $production: { loadDataDir: new Blob() },
     }
-    const plain: PGliteServerConfig = {
+    const plain: PGliteConfig = {
       // @ts-expect-error -- a plain value is passed where the instance is created
       dataDir: 'memory://',
     }
-    const override: PGliteServerConfig = {
+    const override: PGliteConfig = {
       // @ts-expect-error -- in an override too
       $development: { relaxedDurability: true },
     }
-    const tested: PGliteServerConfig = {
+    const tested: PGliteConfig = {
       // @ts-expect-error -- a test passes its own to `createTestDatabase()`
       $test: {},
     }
 
-    expectTypeOf([imported, plain, override, tested]).toEqualTypeOf<PGliteServerConfig[]>()
+    expectTypeOf([imported, plain, override, tested]).toEqualTypeOf<PGliteConfig[]>()
   })
 })
 
-describe('definePGliteAppConfig', () => {
-  it('types the instance from `mainThreadExtensions`, overrides included', () => {
-    definePGliteAppConfig({
+describe('PGliteWorkerConfig', () => {
+  it('types the instance of every hook from `mainThreadExtensions`, overrides included', () => {
+    const config = {
       extensions: { citext },
       mainThreadExtensions: { live },
       init: (pg, context) => {
@@ -81,58 +76,62 @@ describe('definePGliteAppConfig', () => {
       $development: {
         devtoolsActions: [{ id: 'live', label: 'Live', run: ({ pg }) => pg.live }],
       },
-    })
-  })
-
-  it('types the instance by where it runs: the worker, unless `NuxtPGlite.App` says otherwise', () => {
-    const config = definePGliteAppConfig({ extensions: { live }, mainThreadExtensions: {} })
+    } satisfies PGliteWorkerConfig<{ citext: typeof citext }, { live: typeof live }>
     type Config = typeof config
 
-    expectTypeOf<PGliteAppWorkerInstanceFor<Config>>().toHaveProperty('isLeader')
-    expectTypeOf<PGliteAppWorkerInstanceFor<Config>>().not.toHaveProperty('live')
-    expectTypeOf<PGliteAppMainThreadInstanceFor<Config>>().toHaveProperty('live')
-    expectTypeOf<PGliteAppMainThreadInstanceFor<Config>>().not.toHaveProperty('isLeader')
-    expectTypeOf<PGliteAppInstanceFor<Config>>().toEqualTypeOf<PGliteAppWorkerInstanceFor<Config>>()
+    expectTypeOf<PGliteWorkerInstanceFor<Config>>().toHaveProperty('isLeader')
+    expectTypeOf<PGliteWorkerInstanceFor<Config>>().not.toHaveProperty('citext')
+  })
+
+  it('hands its hooks the instance its host states', () => {
+    const config: PGliteWorkerConfig<{}, {}, PGlite> = {
+      init: (pg) => {
+        expectTypeOf(pg).toEqualTypeOf<PGlite>()
+      },
+      devtoolsActions: [{ id: 'tab', label: 'Tab', run: ({ pg }) => pg.dataDir }],
+    }
+
+    expectTypeOf(resolvePGliteConfig(config).dispose).parameter(0).toEqualTypeOf<PGlite>()
   })
 
   it('keeps out what cannot be posted to the worker, and every plain value', () => {
-    const parsed: PGliteAppConfig = {
+    const parsed: PGliteWorkerConfig = {
       // @ts-expect-error -- a function is not posted to a worker
       parsers: { 20: (value: string) => BigInt(value) },
     }
-    const serialized: PGliteAppConfig = {
+    const serialized: PGliteWorkerConfig = {
       // @ts-expect-error -- nor is this one
       serializers: { 20: (value: bigint) => String(value) },
     }
-    const stored: PGliteAppConfig = {
+    const stored: PGliteWorkerConfig = {
       // @ts-expect-error -- a filesystem loses its methods: the worker picks one from `dataDir`
       fs: new MemoryFS(),
     }
-    const logged: PGliteAppConfig = {
+    const logged: PGliteWorkerConfig = {
       // @ts-expect-error -- nor is a callback
       onStdout: () => true,
     }
-    const failed: PGliteAppConfig = {
+    const failed: PGliteWorkerConfig = {
       // @ts-expect-error -- nor is this one
       onStderr: () => true,
     }
-    const plain: PGliteAppConfig = {
-      // @ts-expect-error -- a plain value is set in `nuxt.config`
+    const plain: PGliteWorkerConfig = {
+      // @ts-expect-error -- a plain value is passed where the instance is created
       dataDir: 'idb://app',
     }
-    const named: PGliteAppConfig = {
+    const named: PGliteWorkerConfig = {
       // @ts-expect-error -- so is the worker's `id`
       id: 'tab',
     }
 
     expectTypeOf([parsed, serialized, stored, logged, failed, plain, named]).toEqualTypeOf<
-      PGliteAppConfig[]
+      PGliteWorkerConfig[]
     >()
   })
 })
 
 describe('resolvePGliteConfig', () => {
-  const config = definePGliteServerConfig({
+  const config = definePGliteConfig({
     extensions: { live },
     init,
     $development: { init: seed },
@@ -160,7 +159,7 @@ describe('resolvePGliteConfig', () => {
   })
 
   it("replaces `extensions` with the override's, which may load more", () => {
-    const extended = definePGliteServerConfig({
+    const extended = definePGliteConfig({
       extensions: { citext },
       $development: { extensions: { citext, live } },
     })
@@ -175,17 +174,17 @@ describe('resolvePGliteConfig', () => {
     })
   })
 
-  describe('with the config of an in-browser instance', () => {
-    const appConfig = definePGliteAppConfig({
+  describe('with the config of a worker instance', () => {
+    const workerConfig: PGliteWorkerConfig<{ citext: typeof citext }, { live: typeof live }> = {
       extensions: { citext },
       mainThreadExtensions: { live },
       $development: { init: seed },
-    })
+    }
 
     it('puts the plain options under the config, with the override `dev` selects', () => {
       const options = { dataDir: 'idb://app', id: 'tab' }
 
-      const development = resolvePGliteConfig(appConfig, { options, dev: true })
+      const development = resolvePGliteConfig(workerConfig, { options, dev: true })
 
       expect(development).toEqual({
         ...options,
@@ -193,7 +192,7 @@ describe('resolvePGliteConfig', () => {
         mainThreadExtensions: { live },
         init: seed,
       })
-      expect(resolvePGliteConfig(appConfig, { options })).toEqual({
+      expect(resolvePGliteConfig(workerConfig, { options })).toEqual({
         ...options,
         extensions: { citext },
         mainThreadExtensions: { live },

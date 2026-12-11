@@ -10,8 +10,9 @@ import {
   toSerializable,
 } from '../../../src/runtime/core/actions'
 import type { PGliteAction } from '../../../src/runtime/core/actions'
-import { definePGliteAppConfig, definePGliteServerConfig } from '../../../src/runtime/core'
-import type { PGliteServerAction } from '../../../src/runtime/core'
+import { definePGliteAppConfig } from '../../../src/runtime/app/config'
+import { definePGliteServerConfig } from '../../../src/runtime/server/config'
+import type { PGliteServerAction } from '../../../src/runtime/server/config'
 import type { ModuleOptions } from '../../../src/types'
 
 const noop = () => {}
