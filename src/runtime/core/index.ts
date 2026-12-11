@@ -6,7 +6,6 @@ export {
   definePGliteAppConfig,
   definePGliteServerConfig,
   resolveEnvConfig,
-  resolvePGliteAppConfig,
   resolvePGliteConfig,
 } from './config'
 export type {
@@ -25,7 +24,6 @@ export type {
   PGliteServerAction,
   PGliteServerActionContext,
   PGliteServerConfig,
-  ResolvePGliteAppConfigOptions,
   ResolvePGliteConfigOptions,
   ResolvedPGliteAppConfig,
   ResolvedPGliteAppConfigOf,

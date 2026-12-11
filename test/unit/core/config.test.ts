@@ -7,7 +7,6 @@ import {
   definePGliteAppConfig,
   definePGliteServerConfig,
   resolveEnvConfig,
-  resolvePGliteAppConfig,
   resolvePGliteConfig,
 } from '../../../src/runtime/core'
 import type {
@@ -189,33 +188,33 @@ describe('resolvePGliteConfig', () => {
       dataDir: 'memory://',
     })
   })
-})
 
-describe('resolvePGliteAppConfig', () => {
-  const config = definePGliteAppConfig({
-    extensions: { citext },
-    mainThreadExtensions: { live },
-    $development: { init: seed },
-  })
-
-  it('puts the plain options under the config, with the override `dev` selects', () => {
-    const options = { dataDir: 'idb://app', id: 'tab' }
-
-    const development = resolvePGliteAppConfig(config, { options, dev: true })
-
-    expect(development).toEqual({
-      ...options,
+  describe('with the config of an in-browser instance', () => {
+    const appConfig = definePGliteAppConfig({
       extensions: { citext },
       mainThreadExtensions: { live },
-      init: seed,
+      $development: { init: seed },
     })
-    expect(resolvePGliteAppConfig(config, { options })).toEqual({
-      ...options,
-      extensions: { citext },
-      mainThreadExtensions: { live },
+
+    it('puts the plain options under the config, with the override `dev` selects', () => {
+      const options = { dataDir: 'idb://app', id: 'tab' }
+
+      const development = resolvePGliteConfig(appConfig, { options, dev: true })
+
+      expect(development).toEqual({
+        ...options,
+        extensions: { citext },
+        mainThreadExtensions: { live },
+        init: seed,
+      })
+      expect(resolvePGliteConfig(appConfig, { options })).toEqual({
+        ...options,
+        extensions: { citext },
+        mainThreadExtensions: { live },
+      })
+      expectTypeOf(development.mainThreadExtensions).toEqualTypeOf<
+        { live: typeof live } | undefined
+      >()
     })
-    expectTypeOf(development.mainThreadExtensions).toEqualTypeOf<
-      { live: typeof live } | undefined
-    >()
   })
 })

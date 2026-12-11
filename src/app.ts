@@ -112,11 +112,11 @@ export async function setupApp(
     write: true,
     getContents: () =>
       [
-        `import { resolvePGliteAppConfig } from ${JSON.stringify(corePath)}`,
+        `import { resolvePGliteConfig } from ${JSON.stringify(corePath)}`,
         configPath
           ? `import userConfig from ${JSON.stringify(configId(configPath, 'app'))}`
           : `const userConfig = undefined`,
-        `export default resolvePGliteAppConfig(userConfig, ${JSON.stringify({ options: options.options, dev })})`,
+        `export default resolvePGliteConfig(userConfig, ${JSON.stringify({ options: options.options, dev })})`,
       ].join('\n'),
   })
   const workerTemplate = addTemplate({
@@ -124,11 +124,11 @@ export async function setupApp(
     write: true,
     getContents: () =>
       [
-        `import { resolvePGliteAppConfig } from ${JSON.stringify(corePath)}`,
+        `import { resolvePGliteConfig } from ${JSON.stringify(corePath)}`,
         configPath
           ? `import userConfig from ${JSON.stringify(configId(configPath, 'worker'))}`
           : `const userConfig = undefined`,
-        `export default resolvePGliteAppConfig(userConfig, ${JSON.stringify({ dev })})`,
+        `export default resolvePGliteConfig(userConfig, ${JSON.stringify({ dev })})`,
       ].join('\n'),
   })
   /**

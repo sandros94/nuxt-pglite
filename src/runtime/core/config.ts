@@ -522,7 +522,7 @@ export type ResolvedPGliteServerConfigOf<C> = C extends { extensions?: infer E e
   ? ResolvedPGliteServerConfig<E>
   : ResolvedPGliteServerConfig
 
-/** The type {@link resolvePGliteAppConfig} returns for what a config file exports. */
+/** The type {@link resolvePGliteConfig} returns for what the app's config file exports. */
 export type ResolvedPGliteAppConfigOf<C> = ResolvedPGliteAppConfig<
   C extends { extensions?: infer E extends Extensions } ? E : {},
   C extends { mainThreadExtensions?: infer M extends Extensions } ? M : {}
@@ -579,17 +579,20 @@ export function resolveEnvConfig<C extends object>(
   return resolved
 }
 
-/** Options of `resolvePGliteConfig()`. */
-export interface ResolvePGliteConfigOptions extends Partial<PGliteEnv> {
-  /** The plain PGlite options, such as `dataDir`. The config's own keys win. */
-  options?: SerializablePGliteOptions
+/** Options of `resolvePGliteConfig()`. `O` is the type of the plain options the instance takes. */
+export interface ResolvePGliteConfigOptions<
+  O = SerializablePGliteOptions,
+> extends Partial<PGliteEnv> {
+  /** The plain options, such as `dataDir`. The config's own keys win. */
+  options?: O
 }
 
 /**
- * Returns the config a server instance is created from: `options`, then the
+ * Returns the config an instance is created from: `options`, then the
  * config's keys, then the override `dev` selects. Without `dev`, no override
- * applies. Pass the result to `createPGliteProvider()` to use a config
- * outside Nuxt.
+ * applies. It takes the config of either instance, and returns the resolved
+ * config of the same one. Pass a server instance's to `createPGliteProvider()`
+ * to use a config outside Nuxt.
  *
  * @example
  * ```ts
@@ -605,35 +608,17 @@ export interface ResolvePGliteConfigOptions extends Partial<PGliteEnv> {
  */
 export function resolvePGliteConfig<E extends Extensions = {}>(
   config: PGliteServerConfig<E> | undefined,
-  { options, dev }: ResolvePGliteConfigOptions = {},
-): ResolvedPGliteServerConfig<E> {
-  const own = resolveEnvConfig<ServerConfigKeys<E>>(
-    config ?? {},
-    dev === undefined ? undefined : { dev },
-  )
-
-  return { ...options, ...own }
-}
-
-/** Options of `resolvePGliteAppConfig()`. */
-export interface ResolvePGliteAppConfigOptions extends Partial<PGliteEnv> {
-  /** The plain PGliteWorker options, such as `dataDir`. The config's own keys win. */
-  options?: SerializablePGliteWorkerOptions
-}
-
-/**
- * Returns the config the in-browser instance is created from: `options`, then
- * the config's keys, then the override `dev` selects. Without `dev`, no
- * override applies.
- */
-export function resolvePGliteAppConfig<E extends Extensions = {}, C extends Extensions = {}>(
+  options?: ResolvePGliteConfigOptions,
+): ResolvedPGliteServerConfig<E>
+export function resolvePGliteConfig<E extends Extensions = {}, C extends Extensions = {}>(
   config: PGliteAppConfig<E, C> | undefined,
-  { options, dev }: ResolvePGliteAppConfigOptions = {},
-): ResolvedPGliteAppConfig<E, C> {
-  const own = resolveEnvConfig<AppConfigKeys<E, C>>(
-    config ?? {},
-    dev === undefined ? undefined : { dev },
-  )
+  options?: ResolvePGliteConfigOptions<SerializablePGliteWorkerOptions>,
+): ResolvedPGliteAppConfig<E, C>
+export function resolvePGliteConfig(
+  config: object | undefined,
+  { options, dev }: ResolvePGliteConfigOptions<object> = {},
+): object {
+  const own = resolveEnvConfig(config ?? {}, dev === undefined ? undefined : { dev })
 
   return { ...options, ...own }
 }
