@@ -47,7 +47,7 @@ export default defineNuxtConfig({
     },
     socket: {
       port: 5455,
-      env: { DATABASE_URL: (url: string) => url },
+      env: { DATABASE_URL: (url) => url },
       devtoolsActions: [
         {
           id: 'socket-url',
@@ -56,7 +56,7 @@ export default defineNuxtConfig({
             logger.info(socketUrl)
             return { socketUrl, env }
           },
-        } satisfies PGliteSocketAction,
+        },
         drizzleKit('drizzle-generate', 'Generate a migration', 'generate'),
         drizzleKit('drizzle-studio', 'Open Drizzle Studio', 'studio'),
       ],

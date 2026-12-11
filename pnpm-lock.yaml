@@ -221,6 +221,9 @@ overrides:
   mdast-util-to-markdown: 2.2.6
   typescript: npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
 
+patchedDependencies:
+  '@nuxt/module-builder@1.0.4': 342e4b8e05e6615230b796463dacf9f6e07d351f8d22ab8ea5147b51f1b60e92
+
 importers:
 
   .:
@@ -267,7 +270,7 @@ importers:
         version: 4.3.0(e0a1d30a06e29e4de60f3f982355a833)
       '@nuxt/module-builder':
         specifier: 1.0.4
-        version: 1.0.4(@nuxt/cli@4.1.1(@nuxt/schema@4.7.1)(jiti@2.7.0)(oxc-parser@0.162.0)(rolldown@1.3.4)(vite@8.4.0))(@volar/typescript@2.4.33(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))(@vue/compiler-core@3.5.47)(@vue/language-core@3.4.1)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vite@8.4.0)(vue-tsc@3.4.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        version: 1.0.4(patch_hash=342e4b8e05e6615230b796463dacf9f6e07d351f8d22ab8ea5147b51f1b60e92)(@nuxt/cli@4.1.1(@nuxt/schema@4.7.1)(jiti@2.7.0)(oxc-parser@0.162.0)(rolldown@1.3.4)(vite@8.4.0))(@volar/typescript@2.4.33(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))(@vue/compiler-core@3.5.47)(@vue/language-core@3.4.1)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vite@8.4.0)(vue-tsc@3.4.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
       '@nuxt/schema':
         specifier: 4.7.1
         version: 4.7.1
@@ -9934,7 +9937,7 @@ snapshots:
       - magic-string
       - unplugin
 
-  '@nuxt/module-builder@1.0.4(@nuxt/cli@4.1.1(@nuxt/schema@4.7.1)(jiti@2.7.0)(oxc-parser@0.162.0)(rolldown@1.3.4)(vite@8.4.0))(@volar/typescript@2.4.33(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))(@vue/compiler-core@3.5.47)(@vue/language-core@3.4.1)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vite@8.4.0)(vue-tsc@3.4.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
+  '@nuxt/module-builder@1.0.4(patch_hash=342e4b8e05e6615230b796463dacf9f6e07d351f8d22ab8ea5147b51f1b60e92)(@nuxt/cli@4.1.1(@nuxt/schema@4.7.1)(jiti@2.7.0)(oxc-parser@0.162.0)(rolldown@1.3.4)(vite@8.4.0))(@volar/typescript@2.4.33(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))(@vue/compiler-core@3.5.47)(@vue/language-core@3.4.1)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vite@8.4.0)(vue-tsc@3.4.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
     dependencies:
       '@nuxt/cli': 4.1.1(@nuxt/schema@4.7.1)(jiti@2.7.0)(oxc-parser@0.162.0)(rolldown@1.3.4)(vite@8.4.0)
       citty: 0.2.2

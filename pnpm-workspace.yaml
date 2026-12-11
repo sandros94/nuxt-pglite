@@ -52,3 +52,6 @@ permissions:
     skills: false
   nuxt-og-image:
     skills: false
+
+patchedDependencies:
+  '@nuxt/module-builder@1.0.4': patches/@nuxt__module-builder@1.0.4.patch

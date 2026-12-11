@@ -1,5 +1,4 @@
 import { createResolver, defineNuxtModule, useLogger } from '@nuxt/kit'
-import type { NuxtModule } from '@nuxt/schema'
 import defu from 'defu'
 
 import { setupApp } from './app'
@@ -27,8 +26,7 @@ const DEFAULTS: ResolvedModuleOptions = {
   devtools: true,
 }
 
-// Typed explicitly: the emitted declaration cannot name `NuxtModule` portably otherwise (TS2883).
-const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
+export default defineNuxtModule<ModuleOptions>({
   meta: {
     name: 'nuxt-pglite',
     configKey: 'pglite',
@@ -69,5 +67,3 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
     }
   },
 })
-
-export default module
