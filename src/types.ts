@@ -11,14 +11,12 @@ import type { SocketEnv } from './runtime/socket/env'
 import type { SocketProvider } from './runtime/socket/providers'
 
 export type { PGliteAction, PGliteActionInfo, PGliteActionSide } from './runtime/core/actions'
+export type { PGliteAppAction, PGliteAppActionContext } from './runtime/app/config'
 export type {
-  PGliteAppAction,
-  PGliteAppActionContext,
-  PGliteServerAction,
-  PGliteServerActionContext,
   SerializablePGliteOptions,
   SerializablePGliteWorkerOptions,
 } from './runtime/core/config'
+export type { PGliteServerAction, PGliteServerActionContext } from './runtime/server/config'
 export type { SocketEnv } from './runtime/socket/env'
 export type { SocketProvider } from './runtime/socket/providers'
 

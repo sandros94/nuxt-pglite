@@ -1,8 +1,8 @@
 import { useRuntimeConfig } from 'nuxt/server'
 
-import type { PGliteInstanceFor } from '../../core/config'
 import { createPGliteProvider } from '../../core/provider'
 import type { InitScope, PGliteProvider } from '../../core/holder'
+import type { PGliteInstanceFor } from '../config'
 import config, { socketDataDir } from '#pglite/server-config'
 
 type Instance = PGliteInstanceFor<typeof config>

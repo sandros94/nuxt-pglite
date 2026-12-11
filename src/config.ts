@@ -98,9 +98,15 @@ export async function setupConfig(
     },
     { nuxt: true, nitro: true },
   )
-  const corePath = await resolver.resolvePath('./runtime/core/config')
-  addServerImports([{ name: 'definePGliteServerConfig', from: corePath }])
-  addImports([{ name: 'definePGliteAppConfig', from: corePath }])
+  addServerImports([
+    {
+      name: 'definePGliteServerConfig',
+      from: await resolver.resolvePath('./runtime/server/config'),
+    },
+  ])
+  addImports([
+    { name: 'definePGliteAppConfig', from: await resolver.resolvePath('./runtime/app/config') },
+  ])
 
   if (!server && !app) {
     return files

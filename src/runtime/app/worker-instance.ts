@@ -1,6 +1,6 @@
 import { PGliteWorker } from '@electric-sql/pglite/worker'
 
-import type { PGliteAppWorkerInstanceFor } from '../core/config'
+import type { PGliteAppWorkerInstanceFor } from './config'
 import config from '#pglite/app-config'
 
 /**

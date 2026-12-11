@@ -2,7 +2,7 @@
  * `#pglite/app` while `pglite.app` is disabled: `usePGlite()` rejects
  * and the live-query composables throw, each naming the option to set.
  */
-export type { PGliteAppAction, PGliteAppConfig, PGliteAppInstanceFor } from '../core/config'
+export type { PGliteAppAction, PGliteAppConfig, PGliteAppInstanceFor } from './config'
 
 const message =
   '[nuxt-pglite] `pglite.app` is disabled, so there is no PGlite instance in the browser: set `pglite.app.enabled` in `nuxt.config`.'

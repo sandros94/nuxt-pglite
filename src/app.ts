@@ -26,7 +26,7 @@ export async function setupApp(
   }
 
   // Declared even while disabled, so the module's own sources type-check.
-  const configModule = corePathForTypes(resolver, './runtime/core/config')
+  const configModule = corePathForTypes(resolver, './runtime/app/config')
   addTypeTemplate(
     {
       filename: 'types/nuxt-pglite-app.d.ts',

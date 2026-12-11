@@ -133,8 +133,8 @@ function addServerTypes(configPath: string | undefined, resolver: Resolver) {
           `  export const eager: boolean`,
           `  export const devSecret: string | undefined`,
           configPath
-            ? `  const config: import('${corePathForTypes(resolver, './runtime/core/config')}').ResolvedPGliteServerConfigOf<typeof import('${withoutExtension(configPath)}').default>`
-            : `  const config: import('${corePathForTypes(resolver, './runtime/core/config')}').ResolvedPGliteServerConfig`,
+            ? `  const config: import('${corePathForTypes(resolver, './runtime/server/config')}').ResolvedPGliteServerConfigOf<typeof import('${withoutExtension(configPath)}').default>`
+            : `  const config: import('${corePathForTypes(resolver, './runtime/server/config')}').ResolvedPGliteServerConfig`,
           `  export default config`,
           `}`,
         ].join('\n'),

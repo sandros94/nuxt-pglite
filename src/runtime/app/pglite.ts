@@ -1,8 +1,8 @@
 import { createError, useRuntimeConfig } from '#imports'
 
-import type { PGliteAppInstanceFor } from '../core/config'
 import { createInstanceProvider } from '../core/holder'
 import type { PGliteProvider } from '../core/holder'
+import type { PGliteAppInstanceFor } from './config'
 import config from '#pglite/app-config'
 import { createInstance } from '#pglite/app-instance'
 
