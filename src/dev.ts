@@ -29,12 +29,8 @@ import type {
 } from './runtime/core/actions'
 import { RESET_ACTION } from './server'
 import type { RunningSocket, ServerSetup } from './server'
-import type {
-  PGliteSocketAction,
-  PGliteSocketActionContext,
-  ResolvedModuleOptions,
-  SocketOptions,
-} from './types'
+import type { ResolvedModuleOptions } from './options'
+import type { ModuleSocketOptions, PGliteSocketAction, PGliteSocketActionContext } from './types'
 
 export const PAGE_ROUTE = '/__nuxt-pglite'
 /** Not under {@link PAGE_ROUTE}: dev server handlers match by prefix and would shadow it. */
@@ -196,7 +192,7 @@ type SocketView = Pick<RunningSocket, 'config' | 'dataDir' | 'env' | 'failure' |
 /** Returns the built-in reset followed by the `nuxt.config` socket actions, or none without a socket. */
 export function collectSocketActions(
   socket: Pick<SocketView, 'dataDir' | 'reset'> | undefined,
-  options: boolean | SocketOptions,
+  options: boolean | ModuleSocketOptions,
 ): PGliteSocketAction[] {
   if (!socket) {
     return []

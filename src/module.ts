@@ -6,7 +6,8 @@ import { setupApp } from './app'
 import { setupConfig, watchConfigFiles } from './config'
 import { setupDev } from './dev'
 import { setupServer } from './server'
-import type { ModuleOptions, ResolvedModuleOptions } from './types'
+import type { ResolvedModuleOptions } from './options'
+import type { ModuleOptions } from './types'
 
 export type * from './types'
 

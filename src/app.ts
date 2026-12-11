@@ -6,7 +6,7 @@ import type { Nuxt } from '@nuxt/schema'
 
 import { configId } from './config'
 import type { ConfigFiles } from './config'
-import type { ResolvedModuleOptions } from './types'
+import type { ResolvedModuleOptions } from './options'
 import { corePathForTypes, withoutExtension } from './utils/imports'
 
 const CONFIG_ID = '#pglite/app-config'

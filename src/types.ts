@@ -38,7 +38,7 @@ export type { SocketProvider } from './runtime/socket/providers'
  * })
  * ```
  */
-export interface SocketOptions {
+export interface ModuleSocketOptions {
   /**
    * Interface to listen on.
    * @default '127.0.0.1'
@@ -186,12 +186,12 @@ export interface PGliteSocketActionContext {
 /**
  * An action that runs in the `nuxt dev` process and reaches the database
  * through the socket URL, such as a CLI, a migration or a database studio.
- * See {@link SocketOptions.devtoolsActions}.
+ * See {@link ModuleSocketOptions.devtoolsActions}.
  */
 export type PGliteSocketAction = PGliteAction<PGliteSocketActionContext>
 
 /** Options of the server instance, set as `pglite.server` in `nuxt.config`. */
-export interface ServerOptions {
+export interface ModuleServerOptions {
   /**
    * Registers `usePGlite()` in Nitro and bundles PGlite into the server.
    * Disable it to keep PGlite out of the build, for example when only the
@@ -224,7 +224,7 @@ export interface ServerOptions {
 }
 
 /** Options of the in-browser instance, set as `pglite.app` in `nuxt.config`. */
-export interface AppOptions {
+export interface ModuleAppOptions {
   /**
    * Registers the in-browser instance, `usePGlite()`, `useLiveQuery()` and
    * `useLiveIncrementalQuery()` in the app. Needs the Vite builder.
@@ -264,14 +264,6 @@ export interface AppOptions {
   worker: boolean
 }
 
-/** Module options with every default applied. See {@link ModuleOptions}. */
-export interface ResolvedModuleOptions {
-  server: ServerOptions
-  app: AppOptions
-  socket: boolean | SocketOptions
-  devtools: boolean
-}
-
 /**
  * Options of `nuxt-pglite`, set under the `pglite` key of `nuxt.config`.
  *
@@ -289,9 +281,9 @@ export interface ResolvedModuleOptions {
  */
 export interface ModuleOptions {
   /** The server instance, reached with `usePGlite()` in Nitro. */
-  server?: Partial<ServerOptions>
+  server?: Partial<ModuleServerOptions>
   /** The in-browser instance, reached with `usePGlite()` in the app. */
-  app?: Partial<AppOptions>
+  app?: Partial<ModuleAppOptions>
   /**
    * Serves the server instance, as `server.options` and the server's
    * `pglite.config.ts` describe it, with its `$development` override, over the
@@ -309,7 +301,7 @@ export interface ModuleOptions {
    * }
    * ```
    */
-  socket?: boolean | SocketOptions
+  socket?: boolean | ModuleSocketOptions
   /**
    * Adds the PGlite tab to Nuxt DevTools in `nuxt dev`, when DevTools is
    * enabled.

@@ -35,7 +35,8 @@ import { toHostDataDir } from './runtime/core/data-dir'
 import { resetInstance } from './instance'
 import { corePathForTypes, withoutExtension } from './utils/imports'
 import type { PGliteSocketServer } from './runtime/socket/server'
-import type { ResolvedModuleOptions, SocketOptions } from './types'
+import type { ResolvedModuleOptions } from './options'
+import type { ModuleSocketOptions } from './types'
 
 const CONFIG_ID = '#pglite/server-config'
 
@@ -164,7 +165,7 @@ export interface RunningSocket {
 
 /** Starts the socket in the Nuxt process, refusing clients until a reset when the instance cannot be created. */
 async function startSocket(
-  socketOptions: SocketOptions,
+  socketOptions: ModuleSocketOptions,
   nuxt: Nuxt,
   instanceOptions: SerializablePGliteOptions,
   configPath: string | undefined,
