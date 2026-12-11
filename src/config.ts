@@ -15,8 +15,7 @@ import type { Nuxt } from '@nuxt/schema'
 import { createUnplugin } from 'unplugin'
 
 import { isConfigTarget, transformConfig } from './runtime/config/targets'
-import type { ConfigTarget } from './runtime/config/targets'
-import type { PGliteEnv } from './runtime/core/config'
+import type { ConfigEnv, ConfigTarget } from './runtime/config/targets'
 import { withoutExtension } from './utils/imports'
 
 const CONFIG_NAME = 'pglite.config'
@@ -199,7 +198,7 @@ function parseConfigId(id: string): { file: string; target: ConfigTarget } | und
   return file && isConfigTarget(target) ? { file, target } : undefined
 }
 
-interface ConfigPluginOptions extends PGliteEnv {
+interface ConfigPluginOptions extends ConfigEnv {
   /** The file each target loads. The loader reads no other file, whatever path an id names. */
   files: Partial<Record<ConfigTarget, string>>
   /** A file the build may not load as it is, with the error to throw when it does. */

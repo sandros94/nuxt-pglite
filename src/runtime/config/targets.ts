@@ -1,5 +1,4 @@
 import { SERIALIZABLE_OPTIONS, SERIALIZABLE_WORKER_OPTIONS } from '../core/config'
-import type { PGliteEnv } from '../core/config'
 import { pruneConfig } from './prune'
 import type { PruneOptions, Pruned } from './prune'
 
@@ -58,6 +57,11 @@ const TARGETS: Record<
   },
 }
 
+/** Picks the override a file keeps: `$development` when `dev` is set, else `$production`. */
+export interface ConfigEnv {
+  dev: boolean
+}
+
 export const CONFIG_TARGETS = ['server', 'app', 'worker'] as const
 /**
  * What reads a config file: `server` for the server instance, `app` for the
@@ -80,7 +84,7 @@ export function transformConfig(
   code: string,
   filename: string,
   target: ConfigTarget,
-  env?: PGliteEnv,
+  env?: ConfigEnv,
 ): Pruned {
   const { side, keep = () => true, ...options } = TARGETS[target]
   const isBuild = env?.dev === false

@@ -175,16 +175,11 @@ export interface PGliteHooks<I> {
  * })
  * ```
  */
-export interface EnvOverrides<C> {
+export interface PGliteEnvOverrides<C> {
   /** Applies where Nuxt runs in development: `nuxt dev`. */
   $development?: Partial<C>
   /** Applies everywhere else: a build, whatever it is built for. */
   $production?: Partial<C>
-}
-
-/** Picks the override to apply: `$development` when `dev` is set, else `$production`. */
-export interface PGliteEnv {
-  dev: boolean
 }
 
 /**
@@ -283,7 +278,8 @@ type ConfigKeys<E extends Extensions> = Omit<
  * })
  * ```
  */
-export type PGliteConfig<E extends Extensions = {}> = ConfigKeys<E> & EnvOverrides<ConfigKeys<E>>
+export type PGliteConfig<E extends Extensions = {}> = ConfigKeys<E> &
+  PGliteEnvOverrides<ConfigKeys<E>>
 
 /**
  * The config a `PGliteWorker` instance is created from: the PGliteWorker
@@ -370,7 +366,7 @@ export type PGliteWorkerConfig<
   E extends Extensions = {},
   M extends Extensions = {},
   I = PGliteWorkerInstanceFor<{ mainThreadExtensions?: M }>,
-> = WorkerConfigKeys<E, M, I> & EnvOverrides<WorkerConfigKeys<E, M, I>>
+> = WorkerConfigKeys<E, M, I> & PGliteEnvOverrides<WorkerConfigKeys<E, M, I>>
 
 /**
  * Declares the config of a `PGlite` instance and infers its extensions, so
@@ -404,11 +400,11 @@ export function definePGliteConfig<E extends Extensions = {}>(
 }
 
 /** Options of `resolvePGliteConfig()`. `O` is the type of the plain options the instance takes. */
-export interface ResolvePGliteConfigOptions<
-  O = SerializablePGliteOptions,
-> extends Partial<PGliteEnv> {
+export interface ResolvePGliteConfigOptions<O = SerializablePGliteOptions> {
   /** The plain options, such as `dataDir`. The config's own keys win. */
   options?: O
+  /** Picks the override to apply: `$development` when `true`, `$production` when `false`. Without it, none applies. */
+  dev?: boolean
 }
 
 /**
@@ -446,7 +442,7 @@ export function resolvePGliteConfig(
   config: object | undefined,
   { options, dev }: ResolvePGliteConfigOptions<object> = {},
 ): object {
-  const { $development, $production, ...own }: EnvOverrides<object> = config ?? {}
+  const { $development, $production, ...own }: PGliteEnvOverrides<object> = config ?? {}
   const override = dev === undefined ? undefined : dev ? $development : $production
 
   return { ...options, ...own, ...override }

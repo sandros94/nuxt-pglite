@@ -4,9 +4,8 @@
  */
 export { definePGliteConfig, resolvePGliteConfig } from './config'
 export type {
-  EnvOverrides,
   PGliteConfig,
-  PGliteEnv,
+  PGliteEnvOverrides,
   PGliteHookContext,
   PGliteHooks,
   PGliteInstanceFor,
