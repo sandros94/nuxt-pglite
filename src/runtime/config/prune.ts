@@ -39,18 +39,14 @@ const TS_VALUE_NODES = new Set([
 export type OverrideKey = (typeof OVERRIDE_KEYS)[number]
 
 export interface Helper {
-  /** The helper's name, as a global and as an export of `sources`. */
+  /** The helper's name, where it comes from. */
   name: string
-  /** The modules the file may import it from. */
-  sources: readonly string[]
-  /** The names it had in earlier versions, refused with the new one. */
-  formerNames?: readonly string[]
-  /** The helpers of other files, refused with where the config they hold goes. */
-  misplaced?: readonly MisplacedHelper[]
+  /** The modules the file imports it from. Without them the helper is a global, called without an import. */
+  sources?: readonly string[]
 }
 
 export interface MisplacedHelper {
-  /** Every name the helper has or had. */
+  /** Every name the helper has or had, as a global or as the export a file imports. */
   names: readonly string[]
   /** What the helper holds, as it reads after "holds": "the server instance's config". */
   holds: string
@@ -59,8 +55,12 @@ export interface MisplacedHelper {
 }
 
 export interface PruneOptions {
-  /** The only call the default export may wrap the config in. */
-  helper: Helper
+  /** The calls the default export may wrap the config in. The messages name the first one. */
+  helpers: readonly [Helper, ...Helper[]]
+  /** The names the first helper had in earlier versions, refused with the new one. */
+  formerNames?: readonly string[]
+  /** The helpers of other files, refused with where the config they hold goes. */
+  misplaced?: readonly MisplacedHelper[]
   /** Decides each key of the config, and of the override that stays. Without it, every key stays. */
   keep?: (key: string) => boolean
   /** The override the build applies: the build drops the other one. Without it, both stay. */
@@ -90,7 +90,8 @@ export interface Pruned {
  * in the helper, or when its top level cannot be read key by key.
  */
 export function pruneConfig(code: string, filename: string, options: PruneOptions): Pruned {
-  const { helper, keep = () => true, keysOnly = false } = options
+  const { helpers, formerNames = [], misplaced = [], keep = () => true, keysOnly = false } = options
+  const [helper] = helpers
   const literalRule = `the default export must be \`${helper.name}({ … })\` with an object literal, so that a build can leave out the override it does not use`
 
   const fail = (message: string, at: number): never => {
@@ -212,39 +213,56 @@ export function pruneConfig(code: string, filename: string, options: PruneOption
     const declared = (name !== undefined && bindings.get(name)) || []
     // `bindings` holds only what may leave: the file may declare the name another way.
     const local = name === undefined ? null : scope.getDeclaration(name)
-    const isHelper =
-      declared.length > 0
-        ? declared.every(
-            ({ statement, part }) =>
-              statement.type === 'ImportDeclaration' &&
-              part?.type === 'ImportSpecifier' &&
-              getName(part.imported) === helper.name &&
-              helper.sources.includes(statement.source.value),
-          )
-        : name === helper.name && !local
+    const isGlobal = declared.length === 0 && !local
+    /** What each import of the callee names: an export, and its module. */
+    const origins = declared.map(({ statement, part }) =>
+      statement.type === 'ImportDeclaration' && part?.type === 'ImportSpecifier'
+        ? { name: getName(part.imported), source: statement.source.value }
+        : undefined,
+    )
+    const isHelper = helpers.some(({ name: known, sources }) =>
+      sources
+        ? origins.length > 0 &&
+          origins.every((origin) => origin?.name === known && sources.includes(origin.source))
+        : isGlobal && name === known,
+    )
 
-    const [found] = declared
-    if (!isHelper && name === helper.name) {
+    const named = isHelper ? undefined : helpers.find((known) => known.name === name)
+    if (named?.sources && isGlobal) {
+      const [source] = named.sources
+      return fail(
+        `\`${named.name}\` is not imported: import it from \`${source}\`, or call \`${helper.name}\`, which needs no import`,
+        call.start,
+      )
+    }
+    if (named) {
+      const [found] = declared
       const origin =
         found?.statement.type === 'ImportDeclaration'
           ? `imported from ${JSON.stringify(found.statement.source.value)}`
           : 'declared in this file'
+      const provided = named.sources ? `\`${named.sources[0]}\` exports` : '`nuxt-pglite` provides'
       const statement = body.find(
         ({ start, end }) => local && start <= local.start && local.start < end,
       )
+
       return fail(
-        `\`${helper.name}\` is ${origin}: use the one \`nuxt-pglite\` provides, which returns the config as it is`,
+        `\`${named.name}\` is ${origin}: use the one ${provided}, which returns the config as it is`,
         (found?.statement ?? statement ?? call).start,
       )
     }
-    if (!isHelper && name !== undefined && helper.formerNames?.includes(name)) {
+    if (!isHelper && name !== undefined && formerNames.includes(name)) {
       return fail(`\`${name}\` is now \`${helper.name}\`: rename it`, call.start)
     }
-    const misplaced =
-      !local && helper.misplaced?.find(({ names }) => name !== undefined && names.includes(name))
-    if (misplaced) {
+
+    /** The callee's name where it comes from: its own for a global, the export's for an import. */
+    const original = isGlobal ? name : origins.every(Boolean) ? origins[0]?.name : undefined
+    const elsewhere = misplaced.find(
+      ({ names }) => !isHelper && original !== undefined && names.includes(original),
+    )
+    if (elsewhere) {
       return fail(
-        `\`${name}\` holds ${misplaced.holds}, and this file is not it: move the config to ${misplaced.home}`,
+        `\`${original}\` holds ${elsewhere.holds}, and this file is not it: move the config to ${elsewhere.home}`,
         call.start,
       )
     }

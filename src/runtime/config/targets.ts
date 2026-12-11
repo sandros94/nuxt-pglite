@@ -1,14 +1,16 @@
 import { SERIALIZABLE_OPTIONS, SERIALIZABLE_WORKER_OPTIONS } from '../core/config'
 import type { PGliteEnv } from '../core/config'
 import { pruneConfig } from './prune'
-import type { Helper, PruneOptions, Pruned } from './prune'
+import type { PruneOptions, Pruned } from './prune'
 
-const SOURCES = ['nuxt-pglite/core', '#pglite/core']
+type Helpers = Pick<PruneOptions, 'helpers' | 'formerNames' | 'misplaced'>
 
-const SERVER_HELPER: Helper = {
-  name: 'definePGliteServerConfig',
-  sources: SOURCES,
-  formerNames: ['definePGliteConfig'],
+/** The server's file also takes the helper of `nuxt-pglite/core`: the file can then serve code outside Nuxt. */
+const SERVER_HELPERS: Helpers = {
+  helpers: [
+    { name: 'definePGliteServerConfig' },
+    { name: 'definePGliteConfig', sources: ['nuxt-pglite/core', '#pglite/core'] },
+  ],
   misplaced: [
     {
       names: ['definePGliteAppConfig', 'definePGliteClientConfig'],
@@ -17,9 +19,8 @@ const SERVER_HELPER: Helper = {
     },
   ],
 }
-const APP_HELPER: Helper = {
-  name: 'definePGliteAppConfig',
-  sources: SOURCES,
+const APP_HELPERS: Helpers = {
+  helpers: [{ name: 'definePGliteAppConfig' }],
   formerNames: ['definePGliteClientConfig'],
   misplaced: [
     {
@@ -40,17 +41,17 @@ const PLAIN_VALUES: Record<ConfigSide, readonly string[]> = {
 
 const TARGETS: Record<
   ConfigTarget,
-  Pick<PruneOptions, 'helper' | 'keep' | 'keysOnly'> & { side: ConfigSide }
+  Helpers & Pick<PruneOptions, 'keep' | 'keysOnly'> & { side: ConfigSide }
 > = {
-  server: { side: 'server', helper: SERVER_HELPER },
+  server: { side: 'server', ...SERVER_HELPERS },
   /**
    * Postgres extensions load in the worker only, and the worker reads nothing
    * else: the rest reaches it as options the main thread posts.
    */
-  app: { side: 'app', helper: APP_HELPER, keep: (key) => key !== 'extensions' },
+  app: { side: 'app', ...APP_HELPERS, keep: (key) => key !== 'extensions' },
   worker: {
     side: 'app',
-    helper: APP_HELPER,
+    ...APP_HELPERS,
     keep: (key) => key === 'extensions',
     // Written for the main thread: what it runs at load may need the page.
     keysOnly: true,

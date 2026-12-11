@@ -409,29 +409,35 @@ describe('transformConfig', () => {
 
   describe('with the helper', () => {
     it.each([
-      ['the global one', ''],
+      ['the global one', 'definePGliteServerConfig', ''],
       [
-        'one imported from the package',
-        "import { definePGliteServerConfig } from 'nuxt-pglite/core'\n",
+        "core's, imported from the package",
+        'definePGliteConfig',
+        "import { definePGliteConfig } from 'nuxt-pglite/core'\n",
       ],
-      ['one imported from the alias', "import { definePGliteServerConfig } from '#pglite/core'\n"],
       [
-        'a type-only import of it',
-        "import type { definePGliteServerConfig } from 'nuxt-pglite/core'\n",
+        "core's, imported from the alias",
+        'definePGliteConfig',
+        "import { definePGliteConfig } from '#pglite/core'\n",
       ],
-    ])('removes the call to %s, with its import', (_name, imports) => {
+      [
+        "core's, by a type-only import",
+        'definePGliteConfig',
+        "import type { definePGliteConfig } from 'nuxt-pglite/core'\n",
+      ],
+    ])('removes the call to %s, with its import', (_name, helper, imports) => {
       const code = transform(
-        `${imports}export default definePGliteServerConfig({ init }) satisfies object`,
+        `${imports}export default ${helper}({ init }) satisfies object`,
         'server',
       )
 
       expect(squash(code)).toBe(squash('export default ({ init }) satisfies object'))
     })
 
-    it('removes the call to one imported under another name', () => {
+    it("removes the call to core's, imported under another name", () => {
       const code = transform(
-        "import { definePGliteAppConfig as define } from 'nuxt-pglite/core'\nexport default define({ init })",
-        'app',
+        "import { definePGliteConfig as define } from 'nuxt-pglite/core'\nexport default define({ init })",
+        'server',
       )
 
       expect(squash(code)).toBe(squash('export default ({ init })'))
@@ -542,9 +548,19 @@ describe('transformConfig', () => {
         `1:43: ${plainKeys}`,
       ],
       [
-        'the helper under its former name',
+        'the global helper, imported from core',
+        "import { definePGliteServerConfig } from 'nuxt-pglite/core'\nexport default definePGliteServerConfig({ init })",
+        '1:1: `definePGliteServerConfig` is imported from "nuxt-pglite/core": use the one `nuxt-pglite` provides, which returns the config as it is',
+      ],
+      [
+        "core's helper without its import",
         'export default definePGliteConfig({ init })',
-        '1:16: `definePGliteConfig` is now `definePGliteServerConfig`: rename it',
+        '1:16: `definePGliteConfig` is not imported: import it from `nuxt-pglite/core`, or call `definePGliteServerConfig`, which needs no import',
+      ],
+      [
+        "core's helper imported from another module",
+        "import { definePGliteConfig } from './with-defaults'\nexport default definePGliteConfig({ init })",
+        '1:1: `definePGliteConfig` is imported from "./with-defaults": use the one `nuxt-pglite/core` exports, which returns the config as it is',
       ],
       [
         'an option that is a plain value',
@@ -600,6 +616,17 @@ describe('transformConfig', () => {
         )
       },
     )
+
+    it("refuses core's helper in the app's file by the name it is exported under", () => {
+      const imported =
+        "import { definePGliteConfig as define } from 'nuxt-pglite/core'\nexport default define({})"
+
+      expect(() => transform(imported, 'app')).toThrow(
+        new Error(
+          `[nuxt-pglite] ${APP_FILE}:2:16: \`definePGliteConfig\` holds the server instance's config, and this file is not it: move the config to \`pglite.config.ts\` in the server directory`,
+        ),
+      )
+    })
 
     it('refuses a helper the file declares itself, whatever declares it', () => {
       const wrapped = `import { wrap } from './wrap'\nconst definePGliteServerConfig = wrap((config) => config)\nexport default definePGliteServerConfig({})`
