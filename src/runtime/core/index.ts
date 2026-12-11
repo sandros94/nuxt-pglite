@@ -21,9 +21,9 @@ export type {
 export type { PGliteAction } from './actions'
 export { createPGliteProvider } from './provider'
 export type {
-  Closable,
-  InitScope,
+  PGliteClosable,
+  PGliteInitScope,
   PGliteProvider,
-  PGliteProviderConfigOptions,
+  PGliteProviderHostOptions,
   PGliteProviderOptions,
 } from './holder'

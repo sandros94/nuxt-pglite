@@ -2,7 +2,7 @@ import { createHookContext } from './config'
 import type { PGliteHooks, PGliteRuntimeConfig } from './config'
 
 /** What a provider needs from an instance. `PGlite` and `PGliteWorker` both fit. */
-export interface Closable {
+export interface PGliteClosable {
   readonly closed: boolean
   close(): Promise<void>
 }
@@ -21,7 +21,7 @@ export interface Closable {
  * }
  * ```
  */
-export interface PGliteProvider<T extends Closable> {
+export interface PGliteProvider<T extends PGliteClosable> {
   /**
    * Returns the instance, creating it on the first call. Concurrent calls
    * share one creation. Once the instance is closed, the next call creates a
@@ -46,13 +46,13 @@ export interface PGliteProvider<T extends Closable> {
 }
 
 /** What `createPGliteProvider()` takes from its host, whichever way the instance is created. */
-export interface PGliteProviderConfigOptions {
+export interface PGliteProviderHostOptions {
   /**
    * Makes `use()` and `close()` reject when called from inside `init`. Without
    * it, such a call waits for `init`, which waits for the call, and never
-   * resolves. See {@link InitScope}.
+   * resolves. See {@link PGliteInitScope}.
    */
-  initScope?: InitScope
+  initScope?: PGliteInitScope
   /**
    * Returns what `init` and `dispose` receive as `runtimeConfig`. Called each
    * time a hook reads it. Without it, a hook that reads `runtimeConfig`
@@ -76,8 +76,8 @@ export interface PGliteProviderConfigOptions {
  * })
  * ```
  */
-export interface PGliteProviderOptions<T extends Closable>
-  extends PGliteHooks<T>, PGliteProviderConfigOptions {
+export interface PGliteProviderOptions<T extends PGliteClosable>
+  extends PGliteHooks<T>, PGliteProviderHostOptions {
   /** Creates the instance. */
   create: () => Promise<T>
 }
@@ -89,23 +89,23 @@ export interface PGliteProviderOptions<T extends Closable>
  * @example
  * ```ts
  * import { AsyncLocalStorage } from 'node:async_hooks'
- * import type { InitScope } from 'nuxt-pglite/core'
+ * import type { PGliteInitScope } from 'nuxt-pglite/core'
  *
  * const storage = new AsyncLocalStorage<true>()
- * const initScope: InitScope = {
+ * const initScope: PGliteInitScope = {
  *   run: (fn) => storage.run(true, fn),
  *   active: () => storage.getStore() === true,
  * }
  * ```
  */
-export interface InitScope {
+export interface PGliteInitScope {
   /** Runs `fn`, marking everything it calls as inside `init`. */
   run<R>(fn: () => Promise<R>): Promise<R>
   /** Whether the caller runs inside `run()`. */
   active(): boolean
 }
 
-export function createInstanceProvider<T extends Closable>({
+export function createInstanceProvider<T extends PGliteClosable>({
   create,
   init,
   dispose,

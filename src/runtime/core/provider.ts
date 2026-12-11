@@ -3,9 +3,9 @@ import type { Extensions } from '@electric-sql/pglite'
 import type { PGliteInstanceFor, ResolvedPGliteConfig } from './config'
 import { createInstanceProvider } from './holder'
 import type {
-  Closable,
+  PGliteClosable,
   PGliteProvider,
-  PGliteProviderConfigOptions,
+  PGliteProviderHostOptions,
   PGliteProviderOptions,
 } from './holder'
 import { createPGlite } from './instance'
@@ -53,15 +53,15 @@ import { createPGlite } from './instance'
  */
 export function createPGliteProvider<E extends Extensions = {}>(
   config: ResolvedPGliteConfig<E>,
-  options?: PGliteProviderConfigOptions,
+  options?: PGliteProviderHostOptions,
 ): PGliteProvider<PGliteInstanceFor<ResolvedPGliteConfig<E>>>
-export function createPGliteProvider<T extends Closable>(
+export function createPGliteProvider<T extends PGliteClosable>(
   options: PGliteProviderOptions<T>,
 ): PGliteProvider<T>
 export function createPGliteProvider(
-  input: ResolvedPGliteConfig | PGliteProviderOptions<Closable>,
-  options: PGliteProviderConfigOptions = {},
-): PGliteProvider<Closable> {
+  input: ResolvedPGliteConfig | PGliteProviderOptions<PGliteClosable>,
+  options: PGliteProviderHostOptions = {},
+): PGliteProvider<PGliteClosable> {
   return 'create' in input
     ? createInstanceProvider(input)
     : createInstanceProvider(fromConfig(input, options))
@@ -69,7 +69,7 @@ export function createPGliteProvider(
 
 function fromConfig<E extends Extensions>(
   config: ResolvedPGliteConfig<E>,
-  options: PGliteProviderConfigOptions,
+  options: PGliteProviderHostOptions,
 ): PGliteProviderOptions<PGliteInstanceFor<ResolvedPGliteConfig<E>>> {
   return {
     ...options,

@@ -1,7 +1,7 @@
 import { useRuntimeConfig } from 'nuxt/server'
 
 import { createPGliteProvider } from '../../core/provider'
-import type { InitScope, PGliteProvider } from '../../core/holder'
+import type { PGliteInitScope, PGliteProvider } from '../../core/holder'
 import type { PGliteServerInstanceFor } from '../config'
 import config, { socketDataDir } from '#pglite/server-config'
 
@@ -43,7 +43,7 @@ let initialising:
   | { run<R>(store: true, fn: () => Promise<R>): Promise<R>; getStore(): true | undefined }
   | undefined
 
-const initScope: InitScope = {
+const initScope: PGliteInitScope = {
   async run(fn) {
     initialising ??= await import('node:async_hooks')
       .then(({ AsyncLocalStorage }) => new AsyncLocalStorage<true>())
