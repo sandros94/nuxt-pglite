@@ -1,7 +1,8 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { pglite, usePGlite } from '../../src/runtime/app'
+import type { PGliteAppInstance } from '../../src/runtime/app'
 import ItemList from '../fixtures/app/app/components/ItemList.client.vue'
 
 // The `nuxt` project in `vitest.config.ts` loads the app fixture with `pglite.app.worker` off.
@@ -12,6 +13,7 @@ describe('unit environment: the in-browser instance in the main thread', () => {
   it('creates the instance from both parts of the app config, in the tab', async () => {
     const pg = await usePGlite()
 
+    expectTypeOf(pg).toEqualTypeOf<PGliteAppInstance>()
     // `init` ran, and `vector`, from the worker's part of the config, is loaded.
     const { rows } = await pg.query(
       `SELECT name, '[1,2,3]'::vector <-> '[1,2,5]'::vector AS distance FROM items`,

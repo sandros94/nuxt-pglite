@@ -6,9 +6,24 @@ import type { PGliteAppInstanceFor } from './config'
 import config from '#pglite/app-config'
 import { createInstance } from '#pglite/app-instance'
 
-type Instance = PGliteAppInstanceFor<typeof config>
+/**
+ * The type of the in-browser instance, as `usePGlite()` returns it: a
+ * `PGliteWorker` with the namespaces of the `mainThreadExtensions` in the
+ * app's `pglite.config.ts`. With `pglite.app.worker` off it is a `PGlite`,
+ * with the namespaces of its `extensions` too.
+ *
+ * @example
+ * ```ts
+ * import type { PGliteAppInstance } from '#pglite/app'
+ *
+ * export async function countItems(pg: PGliteAppInstance) {
+ *   return (await pg.query('SELECT count(*) FROM items')).rows
+ * }
+ * ```
+ */
+export type PGliteAppInstance = PGliteAppInstanceFor<typeof config>
 
-function createProvider(): PGliteProvider<Instance> {
+function createProvider(): PGliteProvider<PGliteAppInstance> {
   /**
    * What `createPGliteProvider({ create })` runs. Imported from its own file:
    * the other form of that function prepares a directory on disk, which a
@@ -22,7 +37,7 @@ function createProvider(): PGliteProvider<Instance> {
   })
 }
 
-let provider: PGliteProvider<Instance> | undefined
+let provider: PGliteProvider<PGliteAppInstance> | undefined
 
 /**
  * The provider behind `usePGlite()` in the browser. `use()` creates the
@@ -38,7 +53,7 @@ let provider: PGliteProvider<Instance> | undefined
  * }
  * ```
  */
-export const pglite: PGliteProvider<Instance> = {
+export const pglite: PGliteProvider<PGliteAppInstance> = {
   use: () => (provider ??= createProvider()).use(),
   get instance() {
     return provider?.instance
@@ -70,7 +85,7 @@ export const pglite: PGliteProvider<Instance> = {
  * </script>
  * ```
  */
-export function usePGlite(): Promise<Instance> {
+export function usePGlite(): Promise<PGliteAppInstance> {
   if (import.meta.server) {
     throw createError({
       statusCode: 500,

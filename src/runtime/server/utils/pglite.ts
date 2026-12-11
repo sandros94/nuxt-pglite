@@ -5,7 +5,20 @@ import type { InitScope, PGliteProvider } from '../../core/holder'
 import type { PGliteServerInstanceFor } from '../config'
 import config, { socketDataDir } from '#pglite/server-config'
 
-type Instance = PGliteServerInstanceFor<typeof config>
+/**
+ * The type of the server instance, as `usePGlite()` returns it: a `PGlite`
+ * with the namespaces of the `extensions` in the server's `pglite.config.ts`.
+ *
+ * @example
+ * ```ts
+ * import type { PGliteServerInstance } from '#pglite/server'
+ *
+ * export async function countItems(pg: PGliteServerInstance) {
+ *   return (await pg.query('SELECT count(*) FROM items')).rows
+ * }
+ * ```
+ */
+export type PGliteServerInstance = PGliteServerInstanceFor<typeof config>
 
 /** The server config with `NUXT_PGLITE_DATA_DIR` applied. */
 export function resolveServerConfig(): typeof config {
@@ -13,7 +26,7 @@ export function resolveServerConfig(): typeof config {
   return dataDir ? { ...config, dataDir } : config
 }
 
-function createProvider(): PGliteProvider<Instance> {
+function createProvider(): PGliteProvider<PGliteServerInstance> {
   const resolved = resolveServerConfig()
 
   if (socketDataDir !== undefined && resolved.dataDir === socketDataDir) {
@@ -40,7 +53,7 @@ const initScope: InitScope = {
   active: () => initialising?.getStore() === true,
 }
 
-let provider: PGliteProvider<Instance> | undefined
+let provider: PGliteProvider<PGliteServerInstance> | undefined
 
 /**
  * The provider behind `usePGlite()` on the server. Nitro closes it on
@@ -54,7 +67,7 @@ let provider: PGliteProvider<Instance> | undefined
  * export default defineEventHandler(() => ({ open: pglite.instance !== undefined }))
  * ```
  */
-export const pglite: PGliteProvider<Instance> = {
+export const pglite: PGliteProvider<PGliteServerInstance> = {
   /**
    * Created on first use: runtime config is not readable while the server
    * bundle is evaluated. `async`, so a refusal to create it rejects as every
@@ -90,6 +103,6 @@ export const pglite: PGliteProvider<Instance> = {
  * })
  * ```
  */
-export function usePGlite(): Promise<Instance> {
+export function usePGlite(): Promise<PGliteServerInstance> {
   return pglite.use()
 }

@@ -1,6 +1,6 @@
 /** `#pglite/server` while `pglite.server` is disabled: `usePGlite()` rejects. */
-export type { PGliteInstanceFor } from '../core/config'
-export type { PGliteServerAction, PGliteServerConfig } from './config'
+/** The type of the server instance: there is none while the server side is disabled. */
+export type PGliteServerInstance = never
 
 const message =
   '[nuxt-pglite] `pglite.server` is disabled: `usePGlite()` has no instance. Enable it, or connect to `useRuntimeConfig().pglite.url` if you are using the development socket.'

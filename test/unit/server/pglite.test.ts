@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { usePGlite } from '../../../src/runtime/server/utils/pglite'
+import { usePGlite } from '../../../src/runtime/server'
+import type { PGliteServerInstance } from '../../../src/runtime/server'
 
 vi.mock('nuxt/server', () => ({
   useRuntimeConfig: () => ({ pglite: {} }),
@@ -19,5 +20,6 @@ describe('usePGlite', () => {
       '[nuxt-pglite] The development socket already serves "/srv/app/.data/pglite" from the Nuxt process',
     )
     expect(() => usePGlite().catch(() => {})).not.toThrow()
+    expectTypeOf(usePGlite).returns.resolves.toEqualTypeOf<PGliteServerInstance>()
   })
 })
