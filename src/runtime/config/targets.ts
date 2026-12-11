@@ -1,5 +1,5 @@
-import { refuseConfigKey } from '../core/config'
-import type { PGliteConfigSide, PGliteEnv } from '../core/config'
+import { SERIALIZABLE_OPTIONS, SERIALIZABLE_WORKER_OPTIONS } from '../core/config'
+import type { PGliteEnv } from '../core/config'
 import { pruneConfig } from './prune'
 import type { Helper, PruneOptions, Pruned } from './prune'
 
@@ -30,9 +30,17 @@ const APP_HELPER: Helper = {
   ],
 }
 
+/** The side of the app a config file belongs to, as `nuxt.config` names it under `pglite`. */
+type ConfigSide = 'server' | 'app'
+
+const PLAIN_VALUES: Record<ConfigSide, readonly string[]> = {
+  server: SERIALIZABLE_OPTIONS,
+  app: SERIALIZABLE_WORKER_OPTIONS,
+}
+
 const TARGETS: Record<
   ConfigTarget,
-  Pick<PruneOptions, 'helper' | 'keep' | 'keysOnly'> & { side: PGliteConfigSide }
+  Pick<PruneOptions, 'helper' | 'keep' | 'keysOnly'> & { side: ConfigSide }
 > = {
   server: { side: 'server', helper: SERVER_HELPER },
   /**
@@ -76,10 +84,24 @@ export function transformConfig(
   const { side, keep = () => true, ...options } = TARGETS[target]
   const isBuild = env?.dev === false
 
+  const refuse = (key: string) => {
+    if (key === '$test') {
+      return '`$test` is not an override of this file: pass what only tests need to `createTestDatabase()`, or branch on `import.meta.test` inside `init`.'
+    }
+    if (side === 'app' && key === 'clientExtensions') {
+      return '`clientExtensions` is now `mainThreadExtensions`: rename it.'
+    }
+    if (PLAIN_VALUES[side].includes(key)) {
+      return `\`${key}\` is a plain value, which this file does not take: in a Nuxt app set \`pglite.${side}.options.${key}\` in \`nuxt.config\`, elsewhere pass it in \`options\` where the instance is created.`
+    }
+
+    return undefined
+  }
+
   return pruneConfig(code, filename, {
     ...options,
     keep: (key) => keep(key) && !(isBuild && key === 'devtoolsActions'),
-    refuse: (key) => refuseConfigKey(key, side),
+    refuse,
     // Matches the choice `resolvePGliteConfig()` makes at runtime.
     override: env && (env.dev ? '$development' : '$production'),
   })

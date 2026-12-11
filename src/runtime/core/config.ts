@@ -37,7 +37,7 @@ declare global {
  * whoever creates the instance passes them. In a Nuxt app that is the module,
  * which reads them from `pglite.server.options` in `nuxt.config`.
  */
-const SERIALIZABLE_OPTIONS = [
+export const SERIALIZABLE_OPTIONS = [
   'dataDir',
   'username',
   'database',
@@ -51,8 +51,8 @@ const SERIALIZABLE_OPTIONS = [
 ] as const
 type SerializableOption = (typeof SERIALIZABLE_OPTIONS)[number]
 
-/** The same for the in-browser instance, set under `pglite.app.options`. */
-const SERIALIZABLE_WORKER_OPTIONS = [...SERIALIZABLE_OPTIONS, 'id', 'meta'] as const
+/** The same for a `PGliteWorker` instance, with the worker's own. */
+export const SERIALIZABLE_WORKER_OPTIONS = [...SERIALIZABLE_OPTIONS, 'id', 'meta'] as const
 type SerializableWorkerOption = (typeof SERIALIZABLE_WORKER_OPTIONS)[number]
 
 /** The type of `runtimeConfig` in `init` and `dispose`. See {@link NuxtPGlite.RuntimeConfig}. */
@@ -401,32 +401,6 @@ export function definePGliteConfig<E extends Extensions = {}>(
   config: PGliteConfig<E>,
 ): PGliteConfig<E> {
   return config
-}
-
-/** The instance a config file is for. */
-export type PGliteConfigSide = 'server' | 'app'
-
-const SERIALIZABLE: Record<PGliteConfigSide, readonly string[]> = {
-  server: SERIALIZABLE_OPTIONS,
-  app: SERIALIZABLE_WORKER_OPTIONS,
-}
-
-/**
- * Returns why a config file may not hold `key`, at its top level or in an
- * override, or `undefined` for a key it takes.
- */
-export function refuseConfigKey(key: string, side: PGliteConfigSide): string | undefined {
-  if (key === '$test') {
-    return '`$test` is not an override of this file: pass what only tests need to `createTestDatabase()`, or branch on `import.meta.test` inside `init`.'
-  }
-  if (side === 'app' && key === 'clientExtensions') {
-    return '`clientExtensions` is now `mainThreadExtensions`: rename it.'
-  }
-  if (SERIALIZABLE[side].includes(key)) {
-    return `\`${key}\` is a plain value, which this file does not take: in a Nuxt app set \`pglite.${side}.options.${key}\` in \`nuxt.config\`, elsewhere pass it in \`options\` where the instance is created.`
-  }
-
-  return undefined
 }
 
 /** Options of `resolvePGliteConfig()`. `O` is the type of the plain options the instance takes. */
