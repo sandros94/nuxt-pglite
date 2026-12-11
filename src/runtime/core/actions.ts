@@ -3,8 +3,7 @@ import type { PGliteInterface, Results } from '@electric-sql/pglite'
 /**
  * A named task to run on demand, such as seeding. `run` receives the context
  * of what holds the action: `{ pg }` for the `devtoolsActions` of a config.
- * In a Nuxt app, the PGlite tab of Nuxt DevTools and the `nuxt dev` terminal
- * picker list the actions and run them.
+ * A development tool of the host lists the actions and runs them.
  *
  * The value `run` returns shows as the result, converted to JSON. A thrown
  * error shows as a failure.
@@ -166,7 +165,7 @@ export async function runQuery(
 }
 
 export function errorMessage(error: unknown): string {
-  // Not `instanceof`: an app action's error comes from the app's realm.
+  // Not `instanceof`: an action's error may come from another realm.
   if (
     error &&
     typeof error === 'object' &&

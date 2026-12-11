@@ -9,12 +9,13 @@ export interface PGliteClosable {
 
 /**
  * Holds one instance, created on the first `use()`. `createPGliteProvider()`
- * returns one, and `pglite` from `#pglite/server` and `#pglite/app` is one.
+ * returns one.
  *
  * @example
  * ```ts
- * import { pglite } from '#pglite/server'
+ * import { createPGliteProvider } from 'nuxt-pglite/core'
  *
+ * const pglite = createPGliteProvider({ dataDir: 'memory://' })
  * const pg = await pglite.use()
  * if (pglite.instance) {
  *   await pglite.close()

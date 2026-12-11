@@ -15,7 +15,7 @@ import { createPGlite } from './instance'
  * `use()`. PGlite opens a data directory from one instance only, so share
  * one provider per data directory.
  *
- * - Pass a server instance config to create the instance with
+ * - Pass the resolved config of a `PGlite` instance to create it with
  *   `PGlite.create()`, running its `init` and `dispose`. The provider first
  *   creates the missing parent directories of an on-disk `dataDir`.
  * - Pass `{ create, init?, dispose? }` to create the instance yourself, with
@@ -28,7 +28,7 @@ import { createPGlite } from './instance'
  * ```ts
  * import { createPGliteProvider, resolvePGliteConfig } from 'nuxt-pglite/core'
  *
- * import config from './server/pglite.config'
+ * import config from './pglite.config'
  *
  * const pglite = createPGliteProvider(
  *   resolvePGliteConfig(config, { options: { dataDir: '.data/pglite' } }),
