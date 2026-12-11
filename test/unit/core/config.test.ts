@@ -10,6 +10,7 @@ import type {
   PGliteHookContext,
   PGliteWorkerConfig,
   PGliteWorkerInstanceFor,
+  ResolvedPGliteWorkerConfig,
 } from '../../../src/runtime/core'
 
 const init = () => {}
@@ -206,6 +207,19 @@ describe('resolvePGliteConfig', () => {
       expectTypeOf(development.mainThreadExtensions).toEqualTypeOf<
         { live: typeof live } | undefined
       >()
+    })
+
+    it('hands the hooks of a config written in the call the instance it creates', () => {
+      const resolved = resolvePGliteConfig({
+        mainThreadExtensions: { live },
+        init: (pg) => {
+          expectTypeOf(pg.live).not.toBeAny()
+        },
+        devtoolsActions: [{ id: 'live', label: 'Live', run: ({ pg }) => pg.live }],
+      })
+
+      expect(resolved.mainThreadExtensions).toEqual({ live })
+      expectTypeOf(resolved).toEqualTypeOf<ResolvedPGliteWorkerConfig<{}, { live: typeof live }>>()
     })
   })
 })

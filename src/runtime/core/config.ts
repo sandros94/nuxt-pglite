@@ -395,7 +395,7 @@ export function resolvePGliteConfig<E extends Extensions = {}>(
 export function resolvePGliteConfig<
   E extends Extensions = {},
   M extends Extensions = {},
-  I = unknown,
+  I = PGliteWorkerInstanceFor<{ mainThreadExtensions?: M }>,
 >(
   // `never` on what a worker config leaves out: a `PGliteConfig` is otherwise assignable to it.
   config:
