@@ -15,7 +15,7 @@ import { toHostDataDir } from '../core/data-dir'
 import { createInstance } from '../core/instance'
 import type { PGliteClass } from '../core/instance'
 import { resolveSocketEnv } from '../socket/env'
-import type { SocketEnvOptions } from '../socket/env'
+import type { PGliteSocketEnvOptions } from '../socket/env'
 import { createPGliteSocketServer } from '../socket/server'
 import type { PGliteSocketServer, PGliteSocketServerOptions } from '../socket/server'
 import { loadPGliteConfig } from './config'
@@ -24,7 +24,7 @@ import { loadPGliteConfig } from './config'
  * Socket options of `createTestDatabase()`: the options of `pglite.socket`
  * without `devtoolsActions`, plus `user`, `database` and `logger`.
  */
-export interface TestSocketOptions extends PGliteSocketServerOptions, SocketEnvOptions {}
+export interface TestSocketOptions extends PGliteSocketServerOptions, PGliteSocketEnvOptions {}
 
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] }
 

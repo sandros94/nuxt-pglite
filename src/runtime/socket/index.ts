@@ -6,3 +6,5 @@
 export { createPGliteSocketServer } from './server'
 export type { PGliteSocketServer, PGliteSocketServerOptions } from './server'
 export { ProtocolError } from './protocol'
+export type { PGliteSocketEnv, PGliteSocketEnvOptions } from './env'
+export type { PGliteSocketProvider } from './providers'

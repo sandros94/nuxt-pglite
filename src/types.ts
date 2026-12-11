@@ -7,8 +7,8 @@ import type {
   SerializablePGliteOptions,
   SerializablePGliteWorkerOptions,
 } from './runtime/core/config'
-import type { SocketEnv } from './runtime/socket/env'
-import type { SocketProvider } from './runtime/socket/providers'
+import type { PGliteSocketEnv } from './runtime/socket/env'
+import type { PGliteSocketProvider } from './runtime/socket/providers'
 
 export type {
   PGliteAppAction,
@@ -22,8 +22,6 @@ export type {
   PGliteServerConfig,
   PGliteServerInstanceFor,
 } from './runtime/server/config'
-export type { SocketEnv } from './runtime/socket/env'
-export type { SocketProvider } from './runtime/socket/providers'
 
 /**
  * Options of the development socket, set as `pglite.socket` in `nuxt.config`.
@@ -80,7 +78,7 @@ export interface ModuleSocketOptions {
    * }
    * ```
    */
-  env?: string | false | SocketEnv
+  env?: string | false | PGliteSocketEnv
   /**
    * Sets the variables a hosting provider sets for its database, instead of
    * `DATABASE_URL`. The variables in `env` override them.
@@ -94,7 +92,7 @@ export interface ModuleSocketOptions {
    * }
    * ```
    */
-  provider?: SocketProvider
+  provider?: PGliteSocketProvider
   /**
    * Maximum number of clients connected at once. The socket refuses clients
    * past it with SQLSTATE 53300.

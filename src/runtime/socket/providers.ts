@@ -3,10 +3,13 @@
  *
  * - `netlify`: `NETLIFY_DB_URL` and `NETLIFY_DB_DRIVER=server`.
  */
-export type SocketProvider = 'netlify'
+export type PGliteSocketProvider = 'netlify'
 
 /** Only variables the provider itself sets, so code never relies on one it does not. */
-export const SOCKET_PROVIDERS: Record<SocketProvider, Record<string, (url: string) => string>> = {
+export const SOCKET_PROVIDERS: Record<
+  PGliteSocketProvider,
+  Record<string, (url: string) => string>
+> = {
   netlify: {
     NETLIFY_DB_URL: (url) => url,
     /**
