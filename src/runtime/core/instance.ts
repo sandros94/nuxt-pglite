@@ -30,11 +30,14 @@ export async function createPGlite<E extends Extensions = {}>(
 ): Promise<PGliteInstanceFor<ResolvedPGliteConfig<E>>> {
   // A custom `fs` takes the place of `dataDir`.
   const directory = config.fs ? undefined : toHostDataDir(config.dataDir)
-  // A runtime without `node:fs` has no disk to prepare.
-  const nodeFs = directory ? await import('node:fs/promises').catch(() => undefined) : undefined
-  if (directory && nodeFs) {
-    const path = await import('node:path')
-    await nodeFs.mkdir(path.dirname(directory), { recursive: true })
+  /**
+   * Read from the runtime, never imported: an import of `node:fs` would reach
+   * a browser's bundle. A runtime without `node:fs` has no disk to prepare.
+   */
+  const nodeFs = directory && globalThis.process?.getBuiltinModule?.('node:fs/promises')
+  const nodePath = globalThis.process?.getBuiltinModule?.('node:path')
+  if (directory && nodeFs && nodePath) {
+    await nodeFs.mkdir(nodePath.dirname(directory), { recursive: true })
   }
 
   return PGlite.create(config)
