@@ -1,4 +1,10 @@
+export const DOCS_DATABASE = 'nuxt-pglite-docs'
+
 /** The tables the interactive examples use, created by `init` in `app/pglite.config.ts`. */
+export const PINS_SQL = /* sql */ `CREATE TABLE IF NOT EXISTS pinned_destinations (
+  destination text PRIMARY KEY
+);`
+
 export const TODOS_SQL = /* sql */ `
   CREATE TABLE IF NOT EXISTS todos (
     id serial PRIMARY KEY,

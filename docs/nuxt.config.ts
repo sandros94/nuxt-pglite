@@ -2,6 +2,10 @@ import { fileURLToPath } from 'node:url'
 
 import type { PGliteSocketAction } from 'nuxt-pglite'
 
+import { DOCS_DATABASE, PINS_SQL } from './app/utils/examples'
+import boardQueries from './remark/board-queries'
+import { DEPARTURES_SQL, TOGGLE_PIN_SQL, WATCH_PINS_SQL } from './shared/departures'
+
 const studio: PGliteSocketAction = {
   id: 'drizzle-studio',
   label: 'Open Drizzle Studio',
@@ -48,6 +52,10 @@ export default defineNuxtConfig({
     preference: 'system',
   },
 
+  icon: {
+    clientBundle: { icons: ['lucide:pause', 'lucide:play', 'lucide:pin'] },
+  },
+
   ui: {
     prose: true,
     content: true,
@@ -61,6 +69,18 @@ export default defineNuxtConfig({
   content: {
     build: {
       markdown: {
+        highlight: { langs: ['sql'] },
+        remarkPlugins: {
+          boardQueries: {
+            src: fileURLToPath(new URL('./remark/board-queries.ts', import.meta.url)),
+            instance: boardQueries,
+            // Include the queries in the Markdown cache key, not just the plugin closure.
+            options: {
+              '-- departures': DEPARTURES_SQL,
+              '-- pins': `${PINS_SQL}\n\n${WATCH_PINS_SQL}\n\n${TOGGLE_PIN_SQL}`,
+            },
+          },
+        },
         toc: {
           searchDepth: 1,
         },
@@ -86,7 +106,7 @@ export default defineNuxtConfig({
     // The interactive examples run on the in-browser instance (`app/pglite.config.ts`).
     app: {
       enabled: true,
-      options: { dataDir: 'idb://nuxt-pglite-docs' },
+      options: { dataDir: `idb://${DOCS_DATABASE}` },
     },
     // No PGlite on the server: the API routes use Netlify Database through `NETLIFY_DB_URL`, which the development socket sets in `nuxt dev` (the `netlify` provider) and Netlify sets in production.
     server: {

@@ -8,7 +8,7 @@ Run Postgres inside a Nuxt app with [PGlite](https://pglite.dev), a build of Pos
 - [On the server](https://nuxt-pglite.s94.dev/guide/server), let Nitro routes share a database on disk. You can run both. They store data separately.
 - [During development](https://nuxt-pglite.s94.dev/guide/socket), connect `pg`, Drizzle or `psql` to a local Postgres URL. No container to start, no asking your project manager for one more development database.
 
-[Try the browser and server demos](https://nuxt-pglite.s94.dev/) · [Documentation](https://nuxt-pglite.s94.dev/guide) · [API reference](https://nuxt-pglite.s94.dev/reference/exports)
+[Try the departure board](https://nuxt-pglite.s94.dev/) · [Documentation](https://nuxt-pglite.s94.dev/guide) · [API reference](https://nuxt-pglite.s94.dev/reference/exports)
 
 ## Install
 
