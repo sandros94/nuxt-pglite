@@ -1,158 +1,204 @@
-import { mkdir } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { resolve } from 'node:path'
 
 import type { Extensions, PGlite } from '@electric-sql/pglite'
 
-import type { PGliteConfig, PGliteInstanceFor } from '../core/config'
+import { createHookContext, resolvePGliteConfig } from '../core/config'
+import type {
+  PGliteHookContext,
+  PGliteInstanceFor,
+  PGliteRuntimeConfig,
+  PGliteConfig,
+  ResolvedPGliteConfig,
+  SerializablePGliteOptions,
+} from '../core/config'
+import { toHostDataDir } from '../core/data-dir'
 import { createInstance } from '../core/instance'
 import type { PGliteClass } from '../core/instance'
-import { resolveEnvConfig } from '../core/kind'
-import type { EnvOverrides } from '../core/kind'
 import { resolveSocketEnv } from '../socket/env'
-import type { SocketEnvOptions } from '../socket/env'
+import type { PGliteSocketEnvOptions } from '../socket/env'
 import { createPGliteSocketServer } from '../socket/server'
 import type { PGliteSocketServer, PGliteSocketServerOptions } from '../socket/server'
-import { loadPGliteConfig, TEST_ENV } from './config'
+import { loadPGliteConfig } from './config'
 
-/**
- * The module's `pglite.socket` options, `devtoolsActions` aside (`env` and `provider`
- * resolve the variables as in `nuxt dev`), plus the server's own (`user`,
- * `database`, `logger`).
- */
-export interface TestSocketOptions extends PGliteSocketServerOptions, SocketEnvOptions {}
+/** Socket options of `createTestDatabase()`: the options of `pglite.socket` without `devtoolsActions`, plus `user`, `database` and `logger`. */
+export interface TestSocketOptions extends PGliteSocketServerOptions, PGliteSocketEnvOptions {}
 
+type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] }
+
+/** Options of `createTestDatabase()`. */
 export interface TestDatabaseOptions<E extends Extensions = {}> {
   /**
-   * The app's server config, or the path of its file (`server/pglite.config`,
-   * see `loadPGliteConfig`). `$test` overrides apply.
+   * The server instance's config, or the path of its file, which loads as `loadPGliteConfig()` does. Neither `$development` nor `$production` applies: the database gets the config's own keys.
    * @default {}
+   *
+   * @example
+   * ```ts
+   * await createTestDatabase({ config: 'server/pglite.config' })
+   * ```
+   *
+   * @example
+   * ```ts
+   * // With the `$development` override, for its seed
+   * import { resolvePGliteConfig } from 'nuxt-pglite/core'
+   * import { loadPGliteConfig } from 'nuxt-pglite/testing'
+   *
+   * const config = await loadPGliteConfig('server/pglite.config')
+   *
+   * await createTestDatabase({ config: resolvePGliteConfig(config, { dev: true }) })
+   * ```
    */
-  config?: (PGliteConfig<E> & EnvOverrides<PGliteConfig<E>>) | string
+  config?: PGliteConfig<E> | string
 
   /**
-   * Import aliases a `config` path may use (`~~`, `#pglite/*`, …), name to
-   * absolute path, as `nuxt.options.alias` holds them; see `loadPGliteConfig`.
+   * The plain PGlite options, as `pglite.server.options` holds them in `nuxt.config`. The database ignores its `dataDir` and uses the `dataDir` of this call.
+   * @default {}
    */
+  options?: SerializablePGliteOptions
+
+  /**
+   * What `init` and `dispose` receive as `runtimeConfig`. It needs only the keys your hooks read. Without it, a hook that reads `runtimeConfig` throws.
+   *
+   * @example
+   * ```ts
+   * await createTestDatabase({
+   *   config: 'server/pglite.config',
+   *   runtimeConfig: { greeting: 'hello' },
+   * })
+   * ```
+   */
+  runtimeConfig?: DeepPartial<PGliteRuntimeConfig>
+
+  /** Import aliases the config file uses, such as `~~` or `#shared`: name to absolute path, as in `nuxt.options.alias`. Applies when `config` is a path. */
   alias?: Record<string, string>
 
   /**
-   * The directory a relative `config` path and a relative `dataDir` on disk
-   * resolve from: the app's root, as `nuxt.options.rootDir` holds it; see
-   * `loadPGliteConfig`.
+   * The directory a relative `config` path and a relative `dataDir` resolve from: the app's root.
    * @default process.cwd()
    */
   rootDir?: string
 
   /**
-   * Overrides `config.dataDir`: in memory by default, so that a suite never
-   * touches the app's data. A path on disk is resolved against `rootDir`, as
-   * the module resolves one, and its missing parents are created.
+   * Where the database stores its data. The default keeps tests away from the app's data. A relative path on disk resolves from `rootDir`, and `createTestDatabase()` creates its missing parent directories.
    * @default 'memory://'
    */
   dataDir?: string
 
   /**
-   * Serves the instance over the Postgres wire protocol, for code that
-   * connects through a URL; `true` listens on a free loopback port.
+   * Serves the database over the Postgres wire protocol, for code that connects through a URL. `true` listens on a free port on `127.0.0.1`.
    * @default false
    */
   socket?: boolean | TestSocketOptions
 
   /**
-   * Sets the socket's variables on `process.env`, those still unset only, for
-   * as long as the database is open: code reading `DATABASE_URL` (or the
-   * provider's variables) reaches it unchanged. A variable that holds another
-   * value is left as is, with a warning.
-   * @default true when `socket` is on
+   * Sets the socket's variables, such as `DATABASE_URL`, on `process.env` while the database is open. It sets only unset or empty variables, and leaves a variable that holds another value as is, with a warning.
+   * @default true when `socket` is set
    */
   exportEnv?: boolean
 }
 
+/** A test database returned by `createTestDatabase()`. */
 export interface TestDatabase<E extends Extensions = {}> {
-  pg: PGliteInstanceFor<PGliteConfig<E>>
+  /** The PGlite instance, typed with the config's extensions. */
+  pg: PGliteInstanceFor<ResolvedPGliteConfig<E>>
 
-  /** Connection URL, when served over the socket. */
+  /** Connection URL of the socket. `undefined` without `socket`. */
   url?: string
 
-  /** The socket's variables with their values, exported or not; empty without a socket. */
+  /** The socket's variables with their values, set on `process.env` or not. Empty without `socket`. */
   env: Record<string, string>
 
   /**
-   * A fresh, isolated in-memory copy of this database's current state, with
-   * the same extensions; `init` is not run again. It has its own socket when
-   * this one has one (on a free port), or as `socket` says. It never exports
-   * variables: pass its `env` on instead.
+   * Returns an isolated in-memory copy of the database's current state, with the same extensions. `init` does not run again. The copy gets its own socket on a free port when this database has one, or as `socket` says. It never sets variables on `process.env`: pass its `env` on instead.
+   *
+   * @throws {Error} Rejects when this database is closed.
+   *
+   * @example
+   * ```ts
+   * const shared = await createTestDatabase({ config: 'server/pglite.config' })
+   * let db: TestDatabase
+   *
+   * beforeEach(async () => {
+   *   db = await shared.fork()
+   * })
+   * afterEach(() => db.close())
+   * ```
    */
   fork(options?: { socket?: boolean | TestSocketOptions }): Promise<TestDatabase<E>>
 
-  /**
-   * Closes the forks still open, the socket and the instance (after the
-   * config's `dispose`), and unsets the variables it exported.
-   */
+  /** Closes the open forks and the socket, runs the config's `dispose`, closes the instance and restores the variables it set. Forks skip `dispose`. */
   close(): Promise<void>
 }
 
 /**
- * Creates a PGlite database from the app's own config, `init` included, for
- * a test suite: shared by a whole run, or isolated per test through `fork()`.
+ * Creates a PGlite database from the app's own config, `init` included, for tests. Share it across a test file, or give each test an isolated copy with `fork()`.
+ *
+ * It needs no Nuxt. In a Nuxt app, `loadNuxtTestOptions()` from `nuxt-pglite/testing/nuxt` returns the options that `nuxt.config` implies.
+ *
+ * @example
+ * ```ts
+ * import { createTestDatabase } from 'nuxt-pglite/testing'
+ * import { afterAll, beforeAll, expect, it } from 'vitest'
+ *
+ * let db: Awaited<ReturnType<typeof createTestDatabase>>
+ *
+ * beforeAll(async () => {
+ *   db = await createTestDatabase({ config: 'server/pglite.config' })
+ * })
+ * afterAll(() => db.close())
+ *
+ * it('starts empty', async () => {
+ *   const { rows } = await db.pg.query('SELECT * FROM items')
+ *   expect(rows).toEqual([])
+ * })
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Code under test reads DATABASE_URL
+ * const db = await createTestDatabase({ config: 'server/pglite.config', socket: true })
+ * process.env.DATABASE_URL // db.url
+ * ```
  */
 export function createTestDatabase<E extends Extensions = {}>(
   options?: TestDatabaseOptions<E>,
 ): Promise<TestDatabase<E>>
-// `E` only types the instance handed out; the implementation works on the
-// config as PGlite and the socket see it.
 export async function createTestDatabase(options: TestDatabaseOptions = {}): Promise<TestDatabase> {
   const { alias, config: input = {}, dataDir = 'memory://', socket = false } = options
-  const { rootDir = process.cwd(), exportEnv = Boolean(socket) } = options
+  const { rootDir = process.cwd(), exportEnv = Boolean(socket), runtimeConfig } = options
+  const context = createHookContext(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as much of it as the hooks under test read
+    runtimeConfig && (() => runtimeConfig as PGliteRuntimeConfig),
+  )
 
   const [{ PGlite }, loaded] = await Promise.all([
-    // Deferred, like the provider's: `@electric-sql/pglite` is an optional peer.
+    // Dynamic: `@electric-sql/pglite` is an optional peer.
     import('@electric-sql/pglite'),
-    typeof input === 'string'
-      ? loadPGliteConfig(input, { alias, rootDir })
-      : resolveEnvConfig(input, TEST_ENV),
+    typeof input === 'string' ? loadPGliteConfig(input, { alias, rootDir }) : input,
   ])
-  // A custom `fs` holds the app's own data directory and takes the place of
-  // `dataDir`: the test database would write to the app's data.
-  const { fs: _fs, ...rest } = loaded
-  const config: PGliteConfig = { ...rest, dataDir: await prepareDataDir(dataDir, rootDir) }
-  const pg = await createInstance(PGlite, config)
-
-  return openDatabase(PGlite, config, pg, { socket, exportEnv, dispose: true })
-}
-
-/** The URL schemes PGlite serves from memory or a browser filesystem rather than the disk. */
-const NOT_ON_DISK = /^(?:memory|idb|opfs-ahp|memfs2opfs):\/\//
-
-/**
- * The `dataDir` PGlite opens. One on disk, read as PGlite reads it (as
- * `hostDataDir` in `src/utils/data-dir.ts` does), is resolved against
- * `rootDir` as the module resolves one, and its missing parents are created:
- * PGlite creates the directory itself, but not its parents. Any other is
- * returned as given.
- */
-async function prepareDataDir(dataDir: string, rootDir: string): Promise<string> {
-  const path = dataDir.startsWith('file://') ? dataDir.slice('file://'.length) : dataDir
-  if (!path || NOT_ON_DISK.test(path)) {
-    return dataDir
+  // Drops a custom `fs`: it takes the place of `dataDir`, so the test database would write to the app's data.
+  const { fs: _fs, ...rest } = resolvePGliteConfig(loaded, { options: options.options })
+  const path = toHostDataDir(dataDir)
+  const config: ResolvedPGliteConfig = {
+    ...rest,
+    dataDir: path ? resolve(rootDir, path) : dataDir,
   }
-  const resolved = resolve(rootDir, path)
-  await mkdir(dirname(resolved), { recursive: true })
-  return resolved
+  const pg = await createInstance(PGlite, config, context)
+
+  return openDatabase(PGlite, config, pg, { socket, exportEnv, dispose: context })
 }
 
 interface OpenOptions {
   socket: boolean | TestSocketOptions
   exportEnv: boolean
-  /** Whether closing runs the config's `dispose`: only for the instance `init` ran on. */
-  dispose: boolean
+  /** Context for the config's `dispose`. Unset for a fork, which skips it. */
+  dispose?: PGliteHookContext
   onClose?: () => void
 }
 
-/** Serves `pg` as asked and wraps it; `pg` and the socket are closed if serving fails. */
+/** Closes `pg` when serving it fails. */
 async function openDatabase(
   PGlite: PGliteClass,
-  config: PGliteConfig,
+  config: ResolvedPGliteConfig,
   pg: PGlite,
   { socket, exportEnv, dispose, onClose }: OpenOptions,
 ): Promise<TestDatabase> {
@@ -179,15 +225,14 @@ async function openDatabase(
   let closing: Promise<void> | undefined
 
   const shutdown = async () => {
-    // Settled rather than raced: the instance is closed only once nothing
-    // runs on it any more, whatever failed.
+    // allSettled, not all: close the instance only once nothing runs on it, whatever failed.
     const settled = await Promise.allSettled([
       ...[...forks].map((child) => child.close()),
       server?.close(),
     ])
     try {
       if (dispose) {
-        await config.dispose?.(pg)
+        await config.dispose?.(pg, dispose)
       }
     } finally {
       unsetVariables(exported)
@@ -213,14 +258,12 @@ async function openDatabase(
     async fork({ socket: forkSocket = inheritSocket(socket) } = {}) {
       assertOpen()
       const snapshot = await pg.dumpDataDir('none')
-      // In memory whatever the parent's `dataDir`, which PGlite allows one
-      // instance at a time; a custom `fs` belongs to the parent's instance.
+      // In memory: PGlite opens a `dataDir` or custom `fs` from one instance only.
       const { dataDir: _dataDir, fs: _fs, ...options } = config
       const copy = await PGlite.create({ ...options, loadDataDir: snapshot })
       const child = await openDatabase(PGlite, config, copy, {
         socket: forkSocket,
         exportEnv: false,
-        dispose: false,
         onClose: () => forks.delete(child),
       })
       // The parent closed meanwhile, without this one among its forks.
@@ -238,10 +281,7 @@ async function openDatabase(
   }
 }
 
-/**
- * A fork's socket when it asks for nothing: the parent's options without the
- * address, which the parent holds, so that it listens on a free port.
- */
+/** The parent's socket options without `port` and `path`, which the parent holds. */
 function inheritSocket(socket: boolean | TestSocketOptions): boolean | TestSocketOptions {
   if (typeof socket !== 'object') {
     return socket
@@ -250,12 +290,7 @@ function inheritSocket(socket: boolean | TestSocketOptions): boolean | TestSocke
   return rest
 }
 
-/**
- * Sets each variable that is still unset, as the development socket does, so
- * that a database configured in the environment wins, with a warning for each
- * that holds another value; returns those it set, with what each held before.
- * An empty value counts as unset: a `.env` line left blank.
- */
+/** Sets each unset or empty variable and warns about the others, returning what it set. */
 function setUnsetVariables(variables: Record<string, string>): ExportedVariables {
   const exported: ExportedVariables = {}
   for (const [name, value] of Object.entries(variables)) {
@@ -272,7 +307,7 @@ function setUnsetVariables(variables: Record<string, string>): ExportedVariables
   return exported
 }
 
-/** Puts back the variables that still hold the values it set. */
+/** Restores only the variables that still hold the values it set. */
 function unsetVariables(exported: ExportedVariables): void {
   for (const [name, { value, previous }] of Object.entries(exported)) {
     if (process.env[name] !== value) {

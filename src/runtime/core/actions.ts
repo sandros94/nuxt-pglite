@@ -1,53 +1,61 @@
 import type { PGliteInterface, Results } from '@electric-sql/pglite'
 
 /**
- * A named operation the development tooling lists and runs on demand: seeding,
- * a reset, a CLI. It runs where it is defined; only its description
- * ({@link PGliteActionInfo}) and its outcome ever leave that process.
+ * A named task to run on demand, such as seeding. `run` receives the context of what holds the action: `{ pg }` for the `devtoolsActions` of a config. A development tool of the host lists the actions and runs them.
+ *
+ * The value `run` returns shows as the result, converted to JSON. A thrown error shows as a failure.
+ *
+ * @example
+ * ```ts
+ * import type { PGlite } from '@electric-sql/pglite'
+ * import type { PGliteAction } from 'nuxt-pglite/core'
+ *
+ * const seed: PGliteAction<{ pg: PGlite }> = {
+ *   id: 'seed',
+ *   label: 'Seed the items',
+ *   description: 'Inserts three sample rows.',
+ *   run: async ({ pg }) =>
+ *     (await pg.query("INSERT INTO items (name) VALUES ('a'), ('b'), ('c')")).affectedRows,
+ * }
+ * ```
  */
 export interface PGliteAction<Ctx> {
-  /** Unique among the actions of the same side. */
+  /** Identifies the action. Must be unique among the actions listed with it. */
   id: string
+  /** Name shown in the list. Falls back to `id` when empty. */
   label: string
+  /** Shown next to the label. */
   description?: string
-  // Method syntax, for bivariance: an action written for a config with fewer
-  // extensions still fits one with more, as `init` does.
+  // A method, for its bivariance: an action typed for fewer extensions fits a config with more.
   run(ctx: Ctx): unknown
 }
 
-/**
- * Where an action runs: next to the server instance, in the browser next to
- * the worker instance, or in the dev process next to the socket.
- */
-export type PGliteActionSide = 'server' | 'client' | 'socket'
-
-/** What the tooling knows of an action: everything but the code. */
+/** An action as a list shows it, without its `run`. */
 export interface PGliteActionInfo {
   id: string
   label: string
   description?: string
-  side: PGliteActionSide
+  /** Names the list the action belongs to, as its host labels it. */
+  side: string
 }
 
-/** The result of a run, reduced to JSON so that it crosses any boundary. */
 export type PGliteActionOutcome = { ok: true; result: unknown } | { ok: false; error: string }
 
-/** What the tooling shows of an instance's config. */
 export interface PGliteInstanceInfo {
-  /** Unset for PGlite's default, an in-memory database. */
+  /** `undefined` for an in-memory database. */
   dataDir?: string
-  /** Names of the configured extensions. */
+  /** Names of the configured extensions, `mainThreadExtensions` included. */
   extensions: string[]
   actions: PGliteActionInfo[]
 }
 
 export interface PGliteQueryResult {
-  /** The statement's command tag, e.g. `SELECT`, `INSERT`. */
+  /** Command tag, such as `SELECT` or `INSERT`. */
   command?: string
   fields: string[]
-  /** One array per row, in `fields` order. */
+  /** One array per row, in `fields` order, cut at the row limit. */
   rows: unknown[][]
-  /** Rows returned, including those cut by the row limit. */
+  /** Rows returned, including those past the row limit. */
   rowCount: number
   affectedRows?: number
 }
@@ -56,18 +64,15 @@ export type PGliteQueryOutcome =
   | { ok: true; results: PGliteQueryResult[] }
   | { ok: false; error: string }
 
-/**
- * Describes the actions of one side, rejecting the duplicate or missing ids
- * that would make a run ambiguous.
- */
+/** Lists the actions `side` labels, throwing on a missing or duplicate `id`. */
 export function describeActions(
   actions: readonly PGliteAction<never>[] | undefined,
-  side: PGliteActionSide,
+  side: string,
 ): PGliteActionInfo[] {
   const seen = new Set<string>()
   return (actions ?? []).map(({ id, label, description }) => {
     if (typeof id !== 'string' || !id) {
-      throw new Error(`[nuxt-pglite] A ${side} action has no \`id\`.`)
+      throw new Error(`[nuxt-pglite] One of the ${side} actions has no \`id\`.`)
     }
     if (seen.has(id)) {
       throw new Error(`[nuxt-pglite] Two ${side} actions share the id "${id}".`)
@@ -85,15 +90,15 @@ export function describeInstance(
   config: {
     dataDir?: string
     extensions?: object
-    clientExtensions?: object
+    mainThreadExtensions?: object
     devtoolsActions?: readonly PGliteAction<never>[]
   },
-  side: 'server' | 'client',
+  side: string,
 ): PGliteInstanceInfo {
   const info: PGliteInstanceInfo = {
     extensions: [
       ...Object.keys(config.extensions ?? {}),
-      ...Object.keys(config.clientExtensions ?? {}),
+      ...Object.keys(config.mainThreadExtensions ?? {}),
     ],
     actions: describeActions(config.devtoolsActions, side),
   }
@@ -103,14 +108,10 @@ export function describeInstance(
   return info
 }
 
-/**
- * Runs the action with the given id. The context is only created once the
- * action is found, so an unknown id never starts an instance, and every
- * failure, the context's included, becomes an outcome rather than a throw.
- */
+/** Never rejects, and calls `context` only once the action is found. */
 export async function runAction<Ctx>(
   actions: readonly PGliteAction<Ctx>[] | undefined,
-  side: PGliteActionSide,
+  side: string,
   id: string,
   context: () => Ctx | Promise<Ctx>,
 ): Promise<PGliteActionOutcome> {
@@ -125,10 +126,7 @@ export async function runAction<Ctx>(
   }
 }
 
-/**
- * Runs one or more statements, as typed in a query box, and returns every
- * statement's result. Rows past `rowLimit` are counted but not returned.
- */
+/** Runs one or more statements and returns each result, keeping at most `rowLimit` rows. Never rejects. */
 export async function runQuery(
   pg: () => Pick<PGliteInterface, 'exec'> | Promise<Pick<PGliteInterface, 'exec'>>,
   query: string,
@@ -141,7 +139,7 @@ export async function runQuery(
       results: results.map((result) => {
         const summary: PGliteQueryResult = {
           fields: result.fields.map((field) => field.name),
-          // Arrays as asked for; typed as objects, which PGlite returns by default.
+          // `rowMode: 'array'` returns arrays, but `Results` types rows as objects.
           rows: result.rows
             .slice(0, rowLimit)
             .map((row: object) =>
@@ -164,7 +162,7 @@ export async function runQuery(
 }
 
 export function errorMessage(error: unknown): string {
-  // Not `instanceof`: a client action's error comes from the app's realm.
+  // Not `instanceof`: an action's error may come from another realm.
   if (
     error &&
     typeof error === 'object' &&
@@ -176,10 +174,7 @@ export function errorMessage(error: unknown): string {
   return String(error)
 }
 
-/**
- * Reduces any value to one JSON represents faithfully: what an action returns
- * is arbitrary, and the devtools page, HTTP and the RPC channel all need data.
- */
+/** Converts any value to plain JSON data: bigints and dates become strings, maps and sets arrays. */
 export function toSerializable(value: unknown, ancestors = new Set<object>()): unknown {
   switch (typeof value) {
     case 'undefined':

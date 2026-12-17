@@ -1,0 +1,13 @@
+{
+  "name": "app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "catalog:",
+    "@electric-sql/pglite-pgvector": "catalog:",
+    "dayjs": "1.11.23",
+    "nitropack": "catalog:",
+    "nuxt": "catalog:",
+    "vue": "catalog:"
+  }
+}

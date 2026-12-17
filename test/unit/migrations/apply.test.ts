@@ -2,7 +2,17 @@ import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { PGlite } from '@electric-sql/pglite'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from 'vitest'
 
 import { applyMigrations } from '../../../src/runtime/migrations/apply'
 import { MigrationDriftError, MigrationError } from '../../../src/runtime/migrations/errors'
@@ -17,12 +27,23 @@ const POSTS = [
 
 let db: PGlite
 
-beforeEach(() => {
+beforeAll(() => {
   db = new PGlite()
 })
 
-afterEach(async () => {
+afterAll(async () => {
   await db.close()
+})
+
+// One instance serves every test: creating one costs far more than emptying it.
+beforeEach(async () => {
+  await db.exec(
+    'DROP SCHEMA IF EXISTS netlify, nuxt_pglite, app, public CASCADE; CREATE SCHEMA public;',
+  )
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 const tables = async (schema: string) =>
@@ -88,7 +109,7 @@ describe('applyMigrations', () => {
 
     const results = await Promise.all([applyMigrations(db, dir), applyMigrations(db, dir)])
 
-    // Both read the same pending list; whichever comes second skips them.
+    // Both read the same pending list. Whichever comes second skips them.
     expect(results.flat().toSorted()).toEqual(['0001_users', '0002_posts'])
     expect(await tracked()).toEqual(['0001_users', '0002_posts'])
   })
@@ -138,7 +159,6 @@ describe('applyMigrations', () => {
         details: [{ name: '0002_posts', reason: 'edited' }],
         message: expect.stringContaining('reset the local database'),
       })
-      // Nothing ran.
       expect(await tables('public')).toEqual(['posts', 'users'])
     })
 
@@ -276,7 +296,6 @@ describe('applyMigrations', () => {
       await expect(applyMigrations(db, dir, options)).rejects.toThrow(
         'The digests table cannot be the tracking table',
       )
-      // Nothing was created, nothing ran.
       expect(await tables('public')).toEqual([])
     })
   })

@@ -1,6 +1,4 @@
 {
-  // Server runtime code is typed against the server context, not the Vue app —
-  // hence its own tsconfig, mirroring how Nuxt splits app/server/shared.
   "extends": "../../../.nuxt/tsconfig.server.json",
   "compilerOptions": {
     "noEmit": true
@@ -8,6 +6,6 @@
   // Overriding `include` drops the generated entries, so the server type entry
   // (runtime config, route rules, … augmentations) is re-added explicitly.
   "include": ["../../../.nuxt/types/nitro-nuxt.d.ts", "../../schema.d.ts", "./**/*.ts"],
-  // Typed against a Nitro 2 project, by its own tsconfig.
+  // Checked by `plugins/nitro2/tsconfig.json`, against a Nitro 2 project.
   "exclude": ["./plugins/nitro2"]
 }

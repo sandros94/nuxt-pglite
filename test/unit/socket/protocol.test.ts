@@ -132,6 +132,12 @@ describe('splitMessages', () => {
   test('rejects a length shorter than the length field itself', () => {
     expect(() => splitMessages(concatBytes(encoder.encode('Q'), int32(3)))).toThrow(ProtocolError)
   })
+
+  test('rejects a length beyond the 1 GiB Postgres caps a message at', () => {
+    expect(() => splitMessages(concatBytes(encoder.encode('Q'), int32(0x7fffffff)))).toThrow(
+      /Invalid length/,
+    )
+  })
 })
 
 describe('rewriteStatementName', () => {

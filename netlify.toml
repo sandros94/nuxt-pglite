@@ -8,7 +8,7 @@ command = "pnpm build"
 publish = "dist"
 
 [build.environment]
-NODE_VERSION = "24"
+NODE_VERSION = "26"
 # Nuxt Content hashes every page (`__hash__`, base64url SHA-256) into the
 # prerendered payloads; one starting with `nf_` reads as a Netlify token to the
 # heuristic scanner. Variables marked secret are still scanned for.

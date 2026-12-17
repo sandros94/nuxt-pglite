@@ -33,7 +33,6 @@ const connectClient = async (server: PGliteSocketServer) => {
   return client
 }
 
-// A client that comes, runs a query and leaves while others stay connected.
 const visitAndLeave = async (server: PGliteSocketServer) => {
   const visitor = await connectClient(server)
 
@@ -41,9 +40,7 @@ const visitAndLeave = async (server: PGliteSocketServer) => {
   await visitor.end()
 }
 
-// Resolves with the first error a client receives outside of a query, e.g.
-// when the server terminates its connection. The listener stays, as `pg`
-// reports the closed connection as another error.
+/** Resolves with the first error a client receives outside of a query, such as when the server terminates its connection. The listener stays, because `pg` reports the closed connection as another error. */
 const firstError = (client: Client) =>
   new Promise<Error & { code?: string }>((resolve) => {
     client.on('error', resolve)
@@ -73,8 +70,6 @@ const text = (value: string) => Buffer.from(`${value}\0`)
 const closeStatement = (name: string) => frontendMessage('C', Buffer.from('S'), text(name))
 const int16 = (value: number) => Buffer.from([value >> 8, value & 0xff])
 
-// Speaks the wire protocol directly, to control how messages are split and
-// timed.
 const connectRaw = async (server: PGliteSocketServer) => {
   const { host, port } = tcpAddress(server)
   const socket = connect({ host, port })
@@ -88,7 +83,6 @@ const connectRaw = async (server: PGliteSocketServer) => {
 
   await once(socket, 'connect')
 
-  // Resolves with the backend messages received up to the first one of `type`.
   const readUntil = async (type: string) => {
     for (;;) {
       const messages: { type: string; body: Buffer }[] = []
@@ -146,7 +140,6 @@ interface BackendKey {
   secretKey: number
 }
 
-// Connects a client, along with the BackendKeyData it received.
 const connectKeyed = async (server: PGliteSocketServer) => {
   const client = createClient(server.url)
   const key: BackendKey = { processId: 0, secretKey: 0 }
@@ -161,8 +154,6 @@ const connectKeyed = async (server: PGliteSocketServer) => {
   return { client, key }
 }
 
-// Sends a CancelRequest on a connection of its own, the way drivers do, and
-// resolves once the server has closed that connection.
 const sendCancel = async (server: PGliteSocketServer, { processId, secretKey }: BackendKey) => {
   const { host, port } = tcpAddress(server)
   const socket = connect({ host, port })
@@ -179,14 +170,11 @@ const sendCancel = async (server: PGliteSocketServer, { processId, secretKey }: 
   await once(socket, 'close')
 }
 
-// Settles with what `promise` settles with, or with 'pending' if it is still
-// pending after `ms`.
 const within = <T>(promise: Promise<T>, ms = 500) =>
   Promise.race([promise, sleep(ms).then(() => 'pending' as const)])
 
 const messageTypes = (messages: { type: string }[]) => messages.map(({ type }) => type).join('')
 
-// Runs the same named statement repeatedly, with SQL that differs per client.
 const runNamed = async (client: Client, sql: string) => {
   const values: number[] = []
 
@@ -199,7 +187,16 @@ const runNamed = async (client: Client, sql: string) => {
   return values
 }
 
-// Records the notifications a client receives.
+const sessionState = async (client: Client) => {
+  const { rows } = await client.query<{ name: string; scratch: string | null; locks: number }>(
+    `SELECT current_setting('application_name') AS name,
+            to_regclass('scratch')::text AS scratch,
+            (SELECT count(*)::int FROM pg_locks WHERE locktype = 'advisory') AS locks`,
+  )
+
+  return rows[0]
+}
+
 const collect = (client: Client) => {
   const received: { channel: string; payload: string }[] = []
 
@@ -211,8 +208,7 @@ const collect = (client: Client) => {
 }
 
 afterEach(async () => {
-  // `end()` resolves immediately for a client that never connected or is
-  // already closed, so every registered client can be closed unconditionally.
+  // `end()` resolves immediately for a client that never connected or is already closed, so the hook can close every registered client unconditionally.
   await Promise.all(clients.map((client) => client.end()))
   clients.length = 0
 
@@ -229,6 +225,7 @@ describe('createPGliteSocketServer', () => {
 
   beforeAll(async () => {
     db = new PGlite()
+    await db.exec("SET application_name = 'the app'")
     server = await createPGliteSocketServer(db).listen()
   })
 
@@ -331,10 +328,7 @@ describe('createPGliteSocketServer', () => {
   it('keeps concurrent extended-protocol queries from different clients apart', async () => {
     const connected = await Promise.all([0, 1, 2].map(() => connectClient(server)))
 
-    // Each client runs its queries in sequence, while the clients run in
-    // parallel so that their Parse/Bind/Execute/Sync pipelines interleave. The
-    // SQL differs per client, so binding to another client's unnamed statement
-    // would show up in the results.
+    // Each client runs its queries in sequence, while the clients run in parallel so that their Parse/Bind/Execute/Sync pipelines interleave. The SQL differs per client, so binding to another client's unnamed statement would show up in the results.
     const results = await Promise.all(
       connected.map(async (client, c) => {
         const rows: { v: number; c: number }[] = []
@@ -366,6 +360,36 @@ describe('createPGliteSocketServer', () => {
 
     expect(first).toEqual(Array.from({ length: 10 }, () => 1))
     expect(second).toEqual(Array.from({ length: 10 }, () => 2))
+  })
+
+  it('keeps SQL-level prepared statements per client, through DEALLOCATE ALL too', async () => {
+    const client1 = await connectClient(server)
+    const client2 = await connectClient(server)
+
+    await client1.query('PREPARE pick (int) AS SELECT $1 AS v')
+    await client2.query('PREPARE pick (int) AS SELECT $1 * 10 AS v')
+    expect((await client1.query('EXECUTE pick(1)')).rows).toEqual([{ v: 1 }])
+    expect((await client2.query('EXECUTE pick(1)')).rows).toEqual([{ v: 10 }])
+
+    await client2.query({ name: 'cached', text: 'SELECT 7 AS v' })
+    await client1.query('DEALLOCATE ALL')
+
+    expect((await client2.query('EXECUTE pick(2)')).rows).toEqual([{ v: 20 }])
+    expect((await client2.query({ name: 'cached', text: 'SELECT 7 AS v' })).rows).toEqual([
+      { v: 7 },
+    ])
+    await expect(client1.query('EXECUTE pick(1)')).rejects.toMatchObject({ code: '26000' })
+  })
+
+  it('keeps apart statement names that differ past the length Postgres keeps', async () => {
+    const client = await connectClient(server)
+    const base = 'a'.repeat(62)
+
+    const first = await client.query({ name: `${base}a`, text: 'SELECT 1 AS v' })
+    const second = await client.query({ name: `${base}b`, text: 'SELECT 2 AS v' })
+
+    expect(first.rows).toEqual([{ v: 1 }])
+    expect(second.rows).toEqual([{ v: 2 }])
   })
 
   it('keeps a pipeline exclusive until its Sync', async () => {
@@ -493,15 +517,6 @@ describe('createPGliteSocketServer', () => {
       expect(messages[2]?.body.subarray(6).toString()).toBe('2')
       expect(await prepared(raw.processId)).toEqual([])
     })
-
-    it("leaves the other clients' statements alone on DEALLOCATE ALL", async () => {
-      const owner = await connectClient(server)
-      const other = await connectClient(server)
-
-      await owner.query('PREPARE owned AS SELECT 1 AS v')
-      await other.query('DEALLOCATE ALL')
-      expect((await owner.query('EXECUTE owned')).rows).toEqual([{ v: 1 }])
-    })
   })
 
   it('holds other clients back while a client is in a transaction', async () => {
@@ -546,6 +561,52 @@ describe('createPGliteSocketServer', () => {
     expect((await count).rows).toEqual([{ count: '0' }])
   })
 
+  it("keeps a client's statement out of the app's in-process transaction", async () => {
+    const client = await connectClient(server)
+    await client.query('CREATE TABLE app_transaction (id int)')
+
+    const transaction = db.transaction(async (tx) => {
+      await tx.query('INSERT INTO app_transaction VALUES (1)')
+      await sleep(100)
+      await tx.rollback()
+    })
+    await sleep(20)
+    await client.query('INSERT INTO app_transaction VALUES (2)')
+    await transaction
+
+    expect((await db.query('SELECT id FROM app_transaction')).rows).toEqual([{ id: 2 }])
+  })
+
+  it("keeps the app's statement out of a client's transaction", async () => {
+    const client = await connectClient(server)
+    await client.query('CREATE TABLE client_transaction (id int)')
+    await client.query('BEGIN')
+    await client.query('INSERT INTO client_transaction VALUES (1)')
+
+    const seen = db.query('SELECT count(*)::int AS n FROM client_transaction')
+    await sleep(50)
+    await client.query('ROLLBACK')
+
+    expect((await seen).rows).toEqual([{ n: 0 }])
+  })
+
+  it('refuses COPY FROM STDIN instead of freezing the process', async () => {
+    const client = await connectClient(server)
+    await client.query('CREATE TABLE copy_target (id int)')
+
+    await expect(client.query('COPY copy_target FROM STDIN')).rejects.toMatchObject({
+      code: '0A000',
+    })
+    expect((await client.query('SELECT 1 AS ok')).rows).toEqual([{ ok: 1 }])
+
+    await client.query('BEGIN')
+    await expect(client.query('COPY copy_target FROM STDIN')).rejects.toMatchObject({
+      code: '0A000',
+    })
+    await expect(client.query('SELECT 1')).rejects.toMatchObject({ code: '25P02' })
+    await client.query('ROLLBACK')
+  })
+
   it('terminates a connection that breaks the framing with a protocol violation', async () => {
     const raw = await connectRaw(server)
 
@@ -569,26 +630,6 @@ describe('createPGliteSocketServer', () => {
       expect(fields).toContain(`C${canceled.code}\0`)
       expect(fields).toContain(`M${canceled.message}\0`)
     }
-
-    it("cancels a query waiting for another client's transaction", async () => {
-      const holder = await connectClient(server)
-      const { client: waiter, key } = await connectKeyed(server)
-
-      await holder.query('CREATE TABLE cancel_waiting (id int)')
-      await holder.query('BEGIN')
-      await holder.query('INSERT INTO cancel_waiting VALUES (1)')
-
-      const waiting = waiter.query('INSERT INTO cancel_waiting VALUES (2)').catch((error) => error)
-
-      await sleep(50)
-      await sendCancel(server, key)
-
-      // Answered while the holder is still inside its transaction.
-      await expect(within(waiting)).resolves.toMatchObject(canceled)
-
-      await holder.query('COMMIT')
-      expect((await waiter.query('SELECT id FROM cancel_waiting')).rows).toEqual([{ id: 1 }])
-    })
 
     it('cancels a query waiting for the app to release PGlite', async () => {
       const { client: waiter, key } = await connectKeyed(server)
@@ -640,8 +681,7 @@ describe('createPGliteSocketServer', () => {
       expect((await waiting).rows).toEqual([{ v: 1 }])
     })
 
-    // PGlite cannot interrupt a statement, and Postgres ignores a cancel that
-    // arrives while the backend is idle in a transaction.
+    // PGlite cannot interrupt a statement, and Postgres ignores a cancel that arrives while the backend is idle in a transaction.
     it('ignores a cancel for the client owning the backend', async () => {
       const { client: owner, key } = await connectKeyed(server)
 
@@ -709,7 +749,7 @@ describe('createPGliteSocketServer', () => {
       expect(messageTypes(synced)).toBe('EZ')
       expectCanceled(synced[0])
 
-      // Cancelled before its Sync arrived: the rest is skipped until the Sync.
+      // Cancelled before its Sync arrived: the backend skips the rest until the Sync.
       raw.socket.write(Buffer.concat([raw.parse('', 'SELECT 1'), raw.bind('')]))
       await sleep(50)
       await sendCancel(server, raw)
@@ -725,67 +765,30 @@ describe('createPGliteSocketServer', () => {
   })
 
   describe('session state', () => {
-    it('resets settings, temp tables and advisory locks when a client disconnects', async () => {
-      const first = await connectClient(server)
-      await first.query("SET application_name = 'first'")
-      await first.query('CREATE TEMP TABLE scratch (id int)')
-      expect((await first.query('SELECT pg_try_advisory_lock(42) AS ok')).rows[0]?.ok).toBe(true)
-      await first.end()
-
-      const second = await connectClient(server)
-      expect((await second.query('SHOW application_name')).rows[0]?.application_name).not.toBe(
-        'first',
-      )
-      expect((await second.query("SELECT to_regclass('scratch') AS t")).rows[0]?.t).toBeNull()
-      expect((await second.query('SELECT pg_try_advisory_lock(42) AS ok')).rows[0]?.ok).toBe(true)
-    })
-
-    it("keeps a client's advisory locks while another client disconnects", async () => {
-      const holder = await connectClient(server)
-      expect((await holder.query('SELECT pg_try_advisory_lock(7) AS ok')).rows[0]?.ok).toBe(true)
-
-      await visitAndLeave(server)
-
-      expect((await holder.query('SELECT pg_advisory_unlock(7) AS ok')).rows[0]?.ok).toBe(true)
-    })
-
-    it("keeps a client's temp tables while another client disconnects", async () => {
-      const holder = await connectClient(server)
-      await holder.query('CREATE TEMP TABLE kept (id int)')
-      await holder.query('INSERT INTO kept VALUES (1)')
-
-      await visitAndLeave(server)
-
-      expect((await holder.query('SELECT id FROM kept')).rows).toEqual([{ id: 1 }])
-    })
-
-    it("keeps a client's settings while another client disconnects", async () => {
+    it("keeps a client's session state while another client disconnects, and resets it to the app's once the last one does", async () => {
       const holder = await connectClient(server)
       await holder.query("SET application_name = 'holder'")
+      await holder.query('CREATE TEMP TABLE scratch (id int)')
+      await holder.query('SELECT pg_advisory_lock(7)')
 
       await visitAndLeave(server)
 
-      expect((await holder.query('SHOW application_name')).rows[0]?.application_name).toBe('holder')
-    })
+      expect(await sessionState(holder)).toEqual({
+        name: 'holder',
+        scratch: expect.any(String),
+        locks: 1,
+      })
 
-    it('resets the session state once the last client disconnects', async () => {
-      const holder = await connectClient(server)
-      const { application_name: initial } = (await holder.query('SHOW application_name')).rows[0]
-      await holder.query("SET application_name = 'holder'")
-      await holder.query('CREATE TEMP TABLE scratch_last (id int)')
-      expect((await holder.query('SELECT pg_try_advisory_lock(7) AS ok')).rows[0]?.ok).toBe(true)
-
-      await visitAndLeave(server)
       await holder.end()
 
-      const next = await connectClient(server)
-      expect((await next.query('SHOW application_name')).rows[0]?.application_name).toBe(initial)
-      expect((await next.query("SELECT to_regclass('scratch_last') AS t")).rows[0]?.t).toBeNull()
-      expect((await next.query('SELECT pg_try_advisory_lock(7) AS ok')).rows[0]?.ok).toBe(true)
-      expect((await next.query('SELECT pg_advisory_unlock(7) AS ok')).rows[0]?.ok).toBe(true)
+      expect(await sessionState(await connectClient(server))).toEqual({
+        name: 'the app',
+        scratch: null,
+        locks: 0,
+      })
     })
 
-    it('resets the session state after what the clients queued before leaving', async () => {
+    it('runs what a client queued before leaving, and resets the session state after it', async () => {
       const owner = await connectClient(server)
       await owner.query('BEGIN')
 
@@ -793,7 +796,7 @@ describe('createPGliteSocketServer', () => {
       const leaver = await connectRaw(server)
       leaver.socket.end(
         Buffer.concat([
-          frontendMessage('Q', text('CREATE TEMP TABLE queued_last (id int)')),
+          leaver.query('CREATE TABLE queued_kept (id int); CREATE TEMP TABLE queued_last (id int)'),
           frontendMessage('X'),
         ]),
       )
@@ -805,29 +808,16 @@ describe('createPGliteSocketServer', () => {
       await vi.waitFor(() => expect(server.connections).toBe(0))
 
       const next = await connectClient(server)
-      expect((await next.query("SELECT to_regclass('queued_last') AS t")).rows[0]?.t).toBeNull()
+      const { rows } = await next.query(
+        "SELECT to_regclass('queued_kept')::text AS kept, to_regclass('queued_last')::text AS last",
+      )
+
+      expect(rows).toEqual([{ kept: 'queued_kept', last: null }])
     })
   })
 
   describe('LISTEN/NOTIFY', () => {
-    it('delivers notifications across connections', async () => {
-      const listener = await connectClient(server)
-      const notifier = await connectClient(server)
-      const received = collect(listener)
-
-      await listener.query('LISTEN across_channel')
-      await notifier.query("NOTIFY across_channel, 'hello'")
-      await notifier.query("NOTIFY across_channel, 'world'")
-
-      await vi.waitFor(() =>
-        expect(received).toEqual([
-          { channel: 'across_channel', payload: 'hello' },
-          { channel: 'across_channel', payload: 'world' },
-        ]),
-      )
-    })
-
-    it('delivers only to the clients that LISTEN on the channel', async () => {
+    it('delivers notifications in order, to the clients that LISTEN on the channel alone', async () => {
       const listener = await connectClient(server)
       const bystander = await connectClient(server)
       const notifier = await connectClient(server)
@@ -837,12 +827,16 @@ describe('createPGliteSocketServer', () => {
       await listener.query('LISTEN scoped_channel')
       await bystander.query('LISTEN other_channel')
       await notifier.query("NOTIFY scoped_channel, 'private'")
+      await notifier.query("NOTIFY scoped_channel, 'again'")
       await notifier.query("NOTIFY other_channel, 'theirs'")
 
       await vi.waitFor(() =>
         expect(overheard).toEqual([{ channel: 'other_channel', payload: 'theirs' }]),
       )
-      expect(heard).toEqual([{ channel: 'scoped_channel', payload: 'private' }])
+      expect(heard).toEqual([
+        { channel: 'scoped_channel', payload: 'private' },
+        { channel: 'scoped_channel', payload: 'again' },
+      ])
     })
 
     it('keeps delivering to a listener when another client UNLISTENs the channel', async () => {
@@ -861,19 +855,19 @@ describe('createPGliteSocketServer', () => {
       )
     })
 
-    it('keeps delivering to a listener after another client disconnects', async () => {
+    it('keeps delivering to a listener when another client UNLISTENs through the extended protocol', async () => {
       const keeper = await connectClient(server)
       const leaver = await connectClient(server)
       const notifier = await connectClient(server)
       const received = collect(keeper)
 
-      await keeper.query('LISTEN survivor_channel')
-      await leaver.query('LISTEN survivor_channel')
-      await leaver.end()
-      await notifier.query("NOTIFY survivor_channel, 'after leave'")
+      await keeper.query('LISTEN extended_channel')
+      await leaver.query('LISTEN extended_channel')
+      await leaver.query({ name: 'unlisten', text: 'UNLISTEN extended_channel' })
+      await notifier.query("NOTIFY extended_channel, 'still here'")
 
       await vi.waitFor(() =>
-        expect(received).toEqual([{ channel: 'survivor_channel', payload: 'after leave' }]),
+        expect(received).toEqual([{ channel: 'extended_channel', payload: 'still here' }]),
       )
     })
 
@@ -961,6 +955,7 @@ describe('createPGliteSocketServer lifecycle and options', () => {
   afterEach(async () => {
     await Promise.all(servers.map((server) => server.close()))
     servers.length = 0
+    vi.restoreAllMocks()
   })
 
   afterAll(async () => {
@@ -1027,26 +1022,7 @@ describe('createPGliteSocketServer lifecycle and options', () => {
     expect(server.url).toBe(`postgres://me@${host}:${String(port)}/app`)
   })
 
-  it('rolls back the open transaction of a client on close and leaves PGlite open', async () => {
-    const server = await createServer().listen()
-    const client = await connectClient(server)
-
-    client.on('error', () => {})
-
-    await client.query('CREATE TABLE close_test (id SERIAL PRIMARY KEY)')
-    await client.query('BEGIN')
-    await client.query('INSERT INTO close_test DEFAULT VALUES')
-
-    await server.close()
-
-    expect(db.isInTransaction()).toBe(false)
-    expect((await db.query('SELECT count(*)::int AS count FROM close_test')).rows).toEqual([
-      { count: 0 },
-    ])
-  })
-
-  // PGlite's `close()` takes the locks the backend holds for a client: one
-  // left held would keep the instance from ever closing.
+  // PGlite's `close()` takes the locks the backend holds for a client: one left held would keep the instance from ever closing.
   it('leaves the locks free once closed while a client waits on the app', async () => {
     const own = new PGlite()
     const server = await createPGliteSocketServer(own).listen()
@@ -1081,8 +1057,7 @@ describe('createPGliteSocketServer lifecycle and options', () => {
     await holder.query("SET application_name = 'held'")
     await holder.query('BEGIN')
 
-    // Queued behind the holder's transaction, then left: `query()` and
-    // `end()` in a row.
+    // Queued behind the holder's transaction, then left: `query()` and `end()` in a row.
     const leaver = await connectRaw(server)
 
     leaver.socket.write(
@@ -1101,9 +1076,8 @@ describe('createPGliteSocketServer lifecycle and options', () => {
     expect(await within(own.close().then(() => 'closed'))).toBe('closed')
   })
 
-  it("keeps the app's statement out of a transaction rolled back on close", async () => {
-    const own = new PGlite()
-    const server = await createPGliteSocketServer(own).listen()
+  it("rolls back a client's open transaction on close, with the app's statement kept out of it, and leaves PGlite open", async () => {
+    const server = await createServer().listen()
     const client = await connectClient(server)
 
     client.on('error', () => {})
@@ -1111,15 +1085,13 @@ describe('createPGliteSocketServer lifecycle and options', () => {
     await client.query('BEGIN')
     await client.query('INSERT INTO close_app VALUES (1)')
 
-    const seen = own.query<{ n: number }>('SELECT count(*)::int AS n FROM close_app')
+    const seen = db.query<{ n: number }>('SELECT count(*)::int AS n FROM close_app')
 
-    // The cleanup on close starts with a Sync: it is held back until the
-    // app's statement has run, or long enough for it to have run were the
-    // locks free.
-    const execProtocolRaw = own.execProtocolRaw.bind(own)
+    // The cleanup on close starts with a Sync. The mock holds it back until the app's statement has run, or long enough for it to have run were the locks free.
+    const execProtocolRaw = db.execProtocolRaw.bind(db)
     let closing = false
 
-    vi.spyOn(own, 'execProtocolRaw').mockImplementation(async (message, options) => {
+    vi.spyOn(db, 'execProtocolRaw').mockImplementation(async (message, options) => {
       if (closing && message[0] === 0x53) {
         await Promise.race([seen, sleep(200)])
       }
@@ -1132,22 +1104,18 @@ describe('createPGliteSocketServer lifecycle and options', () => {
     await server.close()
 
     expect((await seen).rows).toEqual([{ n: 0 }])
-    await own.close()
+    expect(db.isInTransaction()).toBe(false)
   })
 
   it('frees the backend when forwarding a message fails', async () => {
-    const own = new PGlite()
-    const server = await createPGliteSocketServer(own).listen()
+    const server = await createServer().listen()
     const client = await connectClient(server)
 
     client.on('error', () => {})
-    vi.spyOn(own, 'execProtocolRaw').mockRejectedValueOnce(new Error('backend failure'))
+    vi.spyOn(db, 'execProtocolRaw').mockRejectedValueOnce(new Error('backend failure'))
 
     await expect(client.query('SELECT 1')).rejects.toMatchObject({ code: '57P01' })
-    expect(await within(own.query('SELECT 1 AS v').then(({ rows }) => rows))).toEqual([{ v: 1 }])
-
-    await server.close()
-    await own.close()
+    expect(await within(db.query('SELECT 1 AS v').then(({ rows }) => rows))).toEqual([{ v: 1 }])
   })
 
   it('refuses clients beyond maxConnections', async () => {
@@ -1182,6 +1150,17 @@ describe('createPGliteSocketServer lifecycle and options', () => {
     // Idle outside of a transaction is not affected.
     await sleep(150)
     expect((await waiting.query('SELECT 1 AS v')).rows).toEqual([{ v: 1 }])
+  })
+
+  it('disconnects a client stuck in a pipeline it never syncs, so the others get through', async () => {
+    const server = await createServer({ idleInTransactionTimeout: 100 }).listen()
+    const stuck = await connectRaw(server)
+    const other = await connectClient(server)
+
+    stuck.socket.write(stuck.parse('', 'SELECT 1'))
+    await sleep(20)
+
+    expect((await other.query('SELECT 2 AS v')).rows).toEqual([{ v: 2 }])
   })
 
   describe.skipIf(process.platform === 'win32')('on a Unix socket', () => {

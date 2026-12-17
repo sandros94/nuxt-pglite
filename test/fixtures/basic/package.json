@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@electric-sql/pglite": "npm:@electric-sql/pglite@^0.5.8",
+    "@electric-sql/pglite": "catalog:",
     "nitropack": "catalog:",
     "nuxt": "catalog:",
     "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@nuxt/devtools": "catalog:"
   }
 }

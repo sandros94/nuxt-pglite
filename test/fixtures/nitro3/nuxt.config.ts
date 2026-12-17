@@ -11,7 +11,7 @@ export default defineNuxtConfig({
     server: {
       options: { dataDir: 'memory://' },
     },
-    client: {
+    app: {
       enabled: true,
     },
   },

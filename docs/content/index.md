@@ -47,7 +47,7 @@ Nuxt PGlite wires [PGlite](https://pglite.dev), Postgres compiled to WebAssembly
       modules: ['nuxt-pglite'],
       pglite: {
         socket: { port: 5433 }, // a Postgres URL while `nuxt dev` runs
-        client: { enabled: true },
+        app: { enabled: true },
       },
     })
   filename: nuxt.config.ts
@@ -58,7 +58,7 @@ Nuxt PGlite wires [PGlite](https://pglite.dev), Postgres compiled to WebAssembly
     modules: ['nuxt-pglite'],
     pglite: {
       socket: { port: 5433 }, // a Postgres URL while `nuxt dev` runs
-      client: { enabled: true },
+      app: { enabled: true },
     },
   })
   ```
@@ -97,7 +97,7 @@ Three pieces, use any of them
   :::u-page-feature
   ---
   icon: i-lucide-monitor-smartphone
-  to: /guide/client
+  to: /guide/app
   ---
   #title
   In-browser database

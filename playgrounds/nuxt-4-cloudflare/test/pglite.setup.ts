@@ -1,3 +1,4 @@
+import { loadNuxtTestOptions } from 'nuxt-pglite/testing/nuxt'
 import { definePGliteGlobalSetup } from 'nuxt-pglite/testing/vitest'
 
-export default definePGliteGlobalSetup({ config: 'server/pglite.config' })
+export default definePGliteGlobalSetup(await loadNuxtTestOptions())

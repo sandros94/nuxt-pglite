@@ -1,25 +1,22 @@
-/**
- * What applying migrations needs from a database. PGlite satisfies it as is;
- * `fromPool` adapts a `pg`-style pool.
- */
+/** The database `applyMigrations()` runs against. A PGlite instance fits as is. Wrap a `pg` pool with `fromPool()`. */
 export interface MigrationExecutor {
-  /** Runs a whole multi-statement SQL text, no params. */
+  /** Runs a SQL text of one or more statements, without parameters. */
   exec(sql: string): Promise<unknown>
-  /** Runs one statement; `T` names the shape of its rows, as PGlite's `query` does. */
+  /** Runs one statement. `T` types its rows, as in PGlite's `query`. */
   // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>
   /** Runs `fn` in a transaction, committed when it resolves and rolled back when it throws. */
   transaction<T>(fn: (tx: Pick<MigrationExecutor, 'exec' | 'query'>) => Promise<T>): Promise<T>
 }
 
-/** A connection checked out of a {@link PoolLike}, as `pg`'s `PoolClient`. */
+/** A connection checked out of a {@link PoolLike}, such as a `pg` `PoolClient`. */
 export interface PoolClientLike {
   query(text: string, values?: unknown[]): Promise<{ rows: unknown[] }>
-  /** Returns the connection to the pool; `true` discards it instead. */
+  /** Returns the connection to the pool. With `true`, discards it instead. */
   release(destroy?: boolean): void
 }
 
-/** A connection pool, as `pg`'s `Pool`. */
+/** A connection pool, such as a `pg` `Pool`. */
 export interface PoolLike {
   connect(): Promise<PoolClientLike>
   query(text: string, values?: unknown[]): Promise<{ rows: unknown[] }>
@@ -28,8 +25,17 @@ export interface PoolLike {
 type Queryable = Pick<PoolLike, 'query'>
 
 /**
- * Adapts a `pg`-style pool, e.g. to apply the migrations to a real Postgres in
- * CI. A transaction holds one connection for its length, as it must.
+ * Wraps a `pg` pool for `applyMigrations()`, to apply the migrations to a Postgres server, such as in CI or through the development socket. Each transaction runs on one connection of the pool.
+ *
+ * @example
+ * ```ts
+ * import { applyMigrations, fromPool } from 'nuxt-pglite/migrations'
+ * import { Pool } from 'pg'
+ *
+ * const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+ * await applyMigrations(fromPool(pool), 'server/database/migrations')
+ * await pool.end()
+ * ```
  */
 export function fromPool(pool: PoolLike): MigrationExecutor {
   return {
@@ -61,10 +67,8 @@ export function fromPool(pool: PoolLike): MigrationExecutor {
 
 function bind(target: Queryable): Pick<MigrationExecutor, 'exec' | 'query'> {
   return {
-    // Without values `pg` uses the simple query protocol, which runs every
-    // statement in the text; with them it would accept a single one.
+    // No values: `pg` then uses the simple query protocol, which runs every statement in the text. With values it accepts a single one.
     exec: (sql) => target.query(sql),
-    // The driver returns untyped rows, the caller names their shape.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     query: async (sql, params) => (await target.query(sql, params)) as { rows: never[] },
   }

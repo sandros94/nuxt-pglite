@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdir, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
+/** A migration found by `readMigrations()`. */
 export interface MigrationFile {
   /** The directory's name, or the file's without `.sql`. */
   name: string
@@ -10,10 +11,20 @@ export interface MigrationFile {
 }
 
 /**
- * Lists the migrations in `dir` (resolved from the working directory), in the
- * order they apply. A migration is a `<name>/migration.sql` directory, the
- * layout drizzle-kit 1.0 generates, or a flat `<name>.sql` file; anything else
- * is ignored. Throws when both shapes declare the same name.
+ * Lists the migrations in `dir`, in the order `applyMigrations()` applies them: by name. Start each name with a timestamp. A relative `dir` resolves from the working directory.
+ *
+ * A migration is either a `<name>/migration.sql` directory, the layout drizzle-kit 1.0 generates, or a `<name>.sql` file. It ignores other entries.
+ *
+ * @throws {Error} When a directory and a file declare the same name.
+ *
+ * @example
+ * ```ts
+ * import { readMigrations } from 'nuxt-pglite/migrations'
+ *
+ * for (const { name, path } of await readMigrations('server/database/migrations')) {
+ *   console.log(name, path)
+ * }
+ * ```
  */
 export async function readMigrations(dir: string): Promise<MigrationFile[]> {
   const root = resolve(dir)
@@ -54,13 +65,10 @@ export async function readMigrations(dir: string): Promise<MigrationFile[]> {
     migrations.set(migration.name, migration)
   }
 
-  // As Netlify's own dev applier (`@netlify/database-dev`) sorts them, so that
-  // both apply in the same order; names are expected to start with a
-  // timestamp, which sorts alike in every locale.
+  // Same order as Netlify's own dev applier (`@netlify/database-dev`). Timestamp-prefixed names sort alike in every locale.
   return [...migrations.values()].toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
-/** Identifies a migration's content, to tell when an applied file changes. */
 export function digestMigration(sql: string): string {
   return createHash('sha256').update(sql).digest('hex')
 }

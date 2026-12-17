@@ -1,13 +1,18 @@
 import { readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+import { NUXT_DEVTOOLS_GROUP_ID, onDevtoolsReady } from '@nuxt/devtools-kit'
 import {
-  addCustomTab,
-  extendServerRpc,
-  onDevToolsInitialized,
-  startSubprocess,
-} from '@nuxt/devtools-kit'
-import { addDevServerHandler, addPlugin, addServerHandler, useLogger, useTerminal } from '@nuxt/kit'
+  addDevServerHandler,
+  addPlugin,
+  addServerHandler,
+  directoryToURL,
+  tryResolveModule,
+  useLogger,
+  useTerminal,
+} from '@nuxt/kit'
 import type { Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
+import { normalize } from 'pathe'
 
 import {
   describeActions,
@@ -24,45 +29,30 @@ import type {
 } from './runtime/core/actions'
 import { RESET_ACTION } from './server'
 import type { RunningSocket, ServerSetup } from './server'
-import type {
-  PGliteSocketAction,
-  PGliteSocketActionContext,
-  ResolvedModuleOptions,
-  SocketOptions,
-} from './types'
+import type { ResolvedModuleOptions } from './options'
+import type { ModuleSocketOptions, PGliteSocketAction, PGliteSocketActionContext } from './types'
 
-/** The devtools tab's page, served from this process. */
 export const PAGE_ROUTE = '/__nuxt-pglite'
-/**
- * The Nitro endpoint behind the tab. Not nested under the page's route:
- * development handlers match by prefix and would shadow it.
- */
+/** Not under {@link PAGE_ROUTE}: dev server handlers match by prefix and would shadow it. */
 export const SERVER_ROUTE = '/__pglite/server'
-/** The devtools RPC namespace; the page calls `extendClientRpc()` with it. */
+/** Must match `NAMESPACE` in `runtime/devtools/page.html`, which also calls the functions by their names. */
 export const RPC_NAMESPACE = 'nuxt-pglite'
+/** The specifier the page imports the DevTools client by. Must match the import map of `runtime/devtools/page.html`. */
+const KIT_CLIENT = '@vitejs/devtools-kit/client'
 
-/**
- * Where the server instance lives, which decides where its actions and
- * queries run: the development socket creates it in this process, otherwise
- * `usePGlite()` creates it in Nitro.
- */
+/** Where the server instance lives: `socket` in this process, `nitro` behind `usePGlite()`. */
 type ServerTarget = 'socket' | 'nitro'
 
-/** What the devtools page reads, through the RPC, on load and while it polls. */
 export interface DevtoolsState {
   server: {
     enabled: boolean
     eager: boolean
     target?: ServerTarget
-    /** The Nitro endpoint, under the app's base URL, when the target is `nitro`. */
-    route: string
-    /** The socket's instance; with the `nitro` target the page asks Nitro. */
+    /** The socket's instance. With the `nitro` target the page asks for it with `getNitroInstance()`. */
     instance?: PGliteInstanceInfo
-    /** Why the socket refuses clients: its instance could not be created. */
     refusal?: string
   }
-  client: { enabled: boolean; eager: boolean }
-  /** The development socket, when it runs, with the actions that run next to it. */
+  app: { enabled: boolean; eager: boolean }
   socket?: {
     url: string
     connections: number
@@ -71,26 +61,14 @@ export interface DevtoolsState {
   }
 }
 
-/** The server-side functions the page calls through the devtools RPC. */
-export interface DevtoolsRpc {
-  getState: () => DevtoolsState
-  /** Runs a `socket` action, or a `server` one while the socket holds the instance. */
-  runAction: (side: 'server' | 'socket', id: string) => Promise<PGliteActionOutcome>
-  /** Runs SQL against the socket's instance. */
-  query: (query: string) => Promise<PGliteQueryOutcome>
-}
-
-/**
- * Development tooling: the action runner behind the terminal and the devtools
- * tab. Called in `nuxt dev` only, so that nothing of it reaches a build.
- */
+/** Sets up the action runner, the terminal picker and the DevTools dock. Call in `nuxt dev` only. */
 export async function setupDev(
   options: ResolvedModuleOptions,
   nuxt: Nuxt,
   resolver: Resolver,
   server: ServerSetup,
 ) {
-  const { socket } = server
+  const { socket, devSecret } = server
   const target: ServerTarget | undefined = socket
     ? 'socket'
     : options.server.enabled
@@ -99,60 +77,23 @@ export async function setupDev(
   const route = nuxt.options.app.baseURL.replace(/\/+$/, '') + SERVER_ROUTE
 
   const socketActions = collectSocketActions(socket, options.socket)
-  const runner = createRunner({ nuxt, socket, target, route, socketActions })
+  const runner = createRunner({ nuxt, socket, target, route, devSecret, socketActions })
 
   nuxt.hook('modules:done', async () => {
-    // Without the socket, other modules' actions would have nothing to reach.
     if (socket) {
       await nuxt.callHook('pglite:devtools:actions', socketActions)
       // Fails the startup on ambiguous ids rather than the first run.
       describeActions(socketActions, 'socket')
     }
 
-    // `nuxt dev`'s UI has no way for modules to add a shortcut, so the
-    // picker is reachable through a hook. Server actions may live in Nitro,
-    // where they are only listed once it answers; with the socket, its reset
-    // is always there.
+    // Nitro's server actions are known only once Nitro answers, so the `nitro` target always counts as having actions.
     const hasActions = socketActions.length > 0 || target === 'nitro'
     if (runner.terminal.interactive && hasActions) {
       nuxt.hook('pglite:devtools:prompt', () => runner.prompt())
     }
   })
 
-  if (!options.devtools || !isDevtoolsEnabled(nuxt)) {
-    return
-  }
-
-  /**
-   * DevTools 3, which Nuxt 4 installs. DevTools 4 replaces the tab and the
-   * namespaced RPC with a dock API and an authorised RPC; the move waits for
-   * Nuxt to depend on a stable release.
-   */
-  addCustomTab(
-    {
-      name: 'nuxt-pglite',
-      title: 'PGlite',
-      icon: 'simple-icons:postgresql',
-      view: { type: 'iframe', src: PAGE_ROUTE },
-    },
-    nuxt,
-  )
-
-  // Read on first request: the page is a single static file, no build step.
-  let page: Promise<string> | undefined
-  addDevServerHandler({
-    route: PAGE_ROUTE,
-    handler: {
-      nuxt: async () =>
-        new Response(
-          await (page ??= readFile(resolver.resolve('./runtime/devtools/page.html'), 'utf8')),
-          {
-            headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
-          },
-        ),
-    },
-  })
-
+  // The Nuxt process reaches the instance in Nitro through this handler, for the DevTools dock and the terminal picker.
   if (target === 'nitro') {
     addServerHandler({
       route: SERVER_ROUTE,
@@ -160,43 +101,95 @@ export async function setupDev(
       env: 'dev',
     })
   }
-  if (options.client.enabled) {
-    addPlugin({ mode: 'client', src: resolver.resolve('./runtime/client/plugins/devtools.client') })
+
+  if (!options.devtools || !isDevtoolsEnabled(nuxt)) {
+    return
   }
 
-  const functions: DevtoolsRpc = {
-    getState: () => devtoolsState({ options, target, route, socket, socketActions }),
-    runAction: async (side, id) => {
-      const local =
-        side === 'socket'
-          ? describeActions(socketActions, 'socket')
-          : describeActions(socket?.config.devtoolsActions, 'server')
-      const action = local.find((candidate) => candidate.id === id)
-      return action
-        ? runner.run(action)
-        : { ok: false, error: `No ${side} action with the id "${id}" here.` }
+  const kitClientPath = await resolveKitClient(nuxt.options.modulesDir)
+  if (!kitClientPath) {
+    return
+  }
+
+  // The page is not part of the app's bundle, so Vite serves it the client from that path.
+  const { baseURL, buildAssetsDir } = nuxt.options.app
+  const kitClient = [baseURL, buildAssetsDir, '@fs', normalize(kitClientPath)]
+    .join('/')
+    .replace(/\/{2,}/g, '/')
+
+  let page: Promise<string> | undefined
+  addDevServerHandler({
+    route: PAGE_ROUTE,
+    handler: {
+      nuxt: async () => {
+        page ??= readFile(resolver.resolve('./runtime/devtools/page.html'), 'utf8').then((html) =>
+          html.replace('%kit-client%', () => JSON.stringify(kitClient).slice(1, -1)),
+        )
+
+        return new Response(await page, {
+          headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+        })
+      },
     },
-    query: (query) => runner.query(query),
+  })
+
+  if (options.app.enabled) {
+    addPlugin({ mode: 'client', src: resolver.resolve('./runtime/app/plugins/devtools.client') })
   }
 
-  onDevToolsInitialized(() => {
-    extendServerRpc<object, DevtoolsRpc>(RPC_NAMESPACE, functions, nuxt)
+  // DevTools answers only the browsers it trusts, so the functions check nothing themselves.
+  onDevtoolsReady((devtools) => {
+    const { rpc } = devtools.scope(RPC_NAMESPACE)
+
+    rpc.register({
+      name: 'get-state',
+      type: 'query',
+      handler: () => devtoolsState({ options, target, socket, socketActions }),
+    })
+    // Describes the server instance that lives in Nitro. Rejects when Nitro does not answer.
+    rpc.register({
+      name: 'get-nitro-instance',
+      type: 'query',
+      handler: () => runner.describeNitro(),
+    })
+    rpc.register({
+      name: 'run-action',
+      type: 'action',
+      handler: async (side: 'server' | 'socket', id: string): Promise<PGliteActionOutcome> => {
+        const actions = await runner.list()
+        const action = actions.find((candidate) => candidate.side === side && candidate.id === id)
+        return action
+          ? runner.run(action)
+          : { ok: false, error: `No ${side} action with the id "${id}" here.` }
+      },
+    })
+    rpc.register({
+      name: 'query',
+      type: 'action',
+      handler: (query: string) => runner.query(query),
+    })
+
+    devtools.docks.register({
+      id: 'nuxt-pglite',
+      type: 'iframe',
+      title: 'PGlite',
+      icon: 'simple-icons:postgresql',
+      // The dev server serves it above the app's base URL.
+      url: PAGE_ROUTE,
+      groupId: NUXT_DEVTOOLS_GROUP_ID,
+      category: 'modules',
+    })
   }, nuxt)
 }
 
-/** What the devtools tooling reads of the running socket. */
 type SocketView = Pick<RunningSocket, 'config' | 'dataDir' | 'env' | 'failure' | 'reset'> & {
   server: Pick<RunningSocket['server'], 'url' | 'connections'>
 }
 
-/**
- * The `socket` actions from `nuxt.config`, after the module's own reset, which
- * needs the instance only the socket keeps in this process. None without the
- * socket: they reach the database through it.
- */
+/** Returns the built-in reset followed by the `nuxt.config` socket actions, or none without a socket. */
 export function collectSocketActions(
   socket: Pick<SocketView, 'dataDir' | 'reset'> | undefined,
-  options: boolean | SocketOptions,
+  options: boolean | ModuleSocketOptions,
 ): PGliteSocketAction[] {
   if (!socket) {
     return []
@@ -214,18 +207,15 @@ export function collectSocketActions(
 }
 
 interface StateSources {
-  options: Pick<ResolvedModuleOptions, 'server' | 'client'>
+  options: Pick<ResolvedModuleOptions, 'server' | 'app'>
   target: ServerTarget | undefined
-  route: string
   socket: SocketView | undefined
   socketActions: readonly PGliteSocketAction[]
 }
 
-/** What `getState` answers: read anew on every call, as the page polls it. */
 export function devtoolsState({
   options,
   target,
-  route,
   socket,
   socketActions,
 }: StateSources): DevtoolsState {
@@ -234,11 +224,10 @@ export function devtoolsState({
       enabled: options.server.enabled,
       eager: options.server.eager,
       target,
-      route,
       instance: socket && describeInstance(socket.config, 'server'),
       refusal: socket?.failure?.message,
     },
-    client: { enabled: options.client.enabled, eager: options.client.eager },
+    app: { enabled: options.app.enabled, eager: options.app.eager },
     socket: socket && {
       url: socket.server.url,
       connections: socket.server.connections,
@@ -248,10 +237,15 @@ export function devtoolsState({
   }
 }
 
-/**
- * Mirrors the rule Nuxt itself installs DevTools by. Not `hasNuxtModule()`:
- * Nuxt installs DevTools after the user's modules, so it is not listed yet.
- */
+/** Finds the client of the DevTools the app runs, so the page and DevTools speak one version. `undefined` without DevTools, or with one that has no such client. */
+export async function resolveKitClient(modulesDir: string[]): Promise<string | undefined> {
+  // TODO: revisit based on upstream
+  const devtools = await tryResolveModule('@nuxt/devtools', modulesDir.map(directoryToURL))
+
+  return devtools && tryResolveModule(KIT_CLIENT, pathToFileURL(devtools))
+}
+
+/** Mirrors Nuxt's own rule. `hasNuxtModule()` cannot tell: Nuxt installs DevTools after user modules. */
 function isDevtoolsEnabled(nuxt: Nuxt) {
   const { builder, devtools } = nuxt.options
   if (builder !== '@nuxt/vite-builder') {
@@ -269,15 +263,12 @@ interface RunnerOptions {
   socket: ServerSetup['socket']
   target: ServerTarget | undefined
   route: string
+  devSecret: string | undefined
   socketActions: PGliteSocketAction[]
 }
 
-/**
- * Runs `server` and `socket` actions from this process: directly where they
- * live here, over HTTP where they live in Nitro. Each run is shown as a task
- * in the terminal, ending with its result.
- */
-function createRunner({ nuxt, socket, target, route, socketActions }: RunnerOptions) {
+/** Runs SQL and actions in this process, or over HTTP when the server instance lives in Nitro. */
+function createRunner({ nuxt, socket, target, route, devSecret, socketActions }: RunnerOptions) {
   const logger = useLogger('nuxt-pglite')
   const terminal = useTerminal()
 
@@ -286,36 +277,41 @@ function createRunner({ nuxt, socket, target, route, socketActions }: RunnerOpti
     origin = listener.url
   })
 
+  // Unset until DevTools is ready, and for the whole run in an app that does not install DevTools.
+  let terminals: PGliteSocketActionContext['terminals']
+  onDevtoolsReady((devtools) => {
+    terminals = devtools.terminals
+  }, nuxt)
+
   async function nitro<T>(body?: object): Promise<T> {
     if (!origin) {
       throw new Error('The dev server is not listening yet.')
     }
     const response = await fetch(new URL(route, origin), {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'authorization': `Bearer ${devSecret}` },
       body: body && JSON.stringify(body),
     })
     if (!response.ok) {
       throw new Error(`${route} answered ${response.status}.`)
     }
-    // The endpoint is this module's own, so its shape is known.
     const data: T = await response.json()
     return data
   }
 
-  const context: PGliteSocketActionContext | undefined = socket && {
-    socketUrl: socket.server.url,
-    env: { ...socket.env },
-    dataDir: socket.dataDir,
-    startSubprocess: (execaOptions, tabOptions) => startSubprocess(execaOptions, tabOptions, nuxt),
-    terminal,
-    logger,
-  }
+  const describeNitro = () => nitro<PGliteInstanceInfo>()
 
   async function execute({ side, id }: PGliteActionInfo): Promise<PGliteActionOutcome> {
     if (side === 'socket') {
-      return context
-        ? runAction(socketActions, 'socket', id, () => context)
+      return socket
+        ? runAction(socketActions, 'socket', id, (): PGliteSocketActionContext => ({
+            socketUrl: socket.server.url,
+            env: { ...socket.env },
+            dataDir: socket.dataDir,
+            terminals,
+            terminal,
+            logger,
+          }))
         : { ok: false, error: 'The development socket is not running.' }
     }
     if (socket) {
@@ -341,13 +337,12 @@ function createRunner({ nuxt, socket, target, route, socketActions }: RunnerOpti
     return outcome
   }
 
-  /** The actions the terminal offers: the server's and the socket's. */
   async function list(): Promise<PGliteActionInfo[]> {
     let serverActions: PGliteActionInfo[] = []
     if (socket) {
       serverActions = describeActions(socket.config.devtoolsActions, 'server')
     } else if (target === 'nitro') {
-      serverActions = await nitro<PGliteInstanceInfo>().then(
+      serverActions = await describeNitro().then(
         (info) => info.actions,
         (error: unknown) => {
           logger.warn(`Could not list the server actions: ${errorMessage(error)}`)
@@ -361,12 +356,20 @@ function createRunner({ nuxt, socket, target, route, socketActions }: RunnerOpti
   return {
     terminal,
     run,
+    list,
+    describeNitro,
 
     query(query: string): Promise<PGliteQueryOutcome> {
-      if (!socket) {
-        return Promise.resolve({ ok: false, error: 'The development socket is not running.' })
+      if (socket) {
+        return runQuery(() => socket.use(), query)
       }
-      return runQuery(() => socket.use(), query)
+      if (target === 'nitro') {
+        return nitro<PGliteQueryOutcome>({ query }).catch((error: unknown) => ({
+          ok: false,
+          error: errorMessage(error),
+        }))
+      }
+      return Promise.resolve({ ok: false, error: 'The server side is disabled.' })
     },
 
     async prompt() {
@@ -392,7 +395,6 @@ function createRunner({ nuxt, socket, target, route, socketActions }: RunnerOpti
   }
 }
 
-/** One line for the terminal; the devtools page shows the full result. */
 function summarize(result: unknown) {
   if (result === null) {
     return 'done'

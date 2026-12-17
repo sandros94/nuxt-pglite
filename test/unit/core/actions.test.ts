@@ -10,9 +10,10 @@ import {
   toSerializable,
 } from '../../../src/runtime/core/actions'
 import type { PGliteAction } from '../../../src/runtime/core/actions'
-import { definePGliteConfig } from '../../../src/runtime/core'
-import type { PGliteServerAction } from '../../../src/runtime/core'
-import { definePGliteClientConfig } from '../../../src/runtime/client/config'
+import { definePGliteAppConfig } from '../../../src/runtime/app/config'
+import type { PGliteAppAction } from '../../../src/runtime/app/config'
+import { definePGliteServerConfig } from '../../../src/runtime/server/config'
+import type { PGliteServerAction } from '../../../src/runtime/server/config'
 import type { ModuleOptions } from '../../../src/types'
 
 const noop = () => {}
@@ -45,8 +46,8 @@ describe('describeActions', () => {
         'socket',
       ),
     ).toThrow('Two socket actions share the id "a"')
-    expect(() => describeActions([{ id: '', label: 'A', run: noop }], 'client')).toThrow(
-      'A client action has no `id`',
+    expect(() => describeActions([{ id: '', label: 'A', run: noop }], 'app')).toThrow(
+      'One of the app actions has no `id`',
     )
   })
 
@@ -56,22 +57,22 @@ describe('describeActions', () => {
 })
 
 describe('describeInstance', () => {
-  it('lists the extension names of both client groups', () => {
+  it('lists the extension names of both app groups', () => {
     const extension = { name: 'x', setup: async () => ({}) }
     expect(
       describeInstance(
         {
           dataDir: 'idb://app',
           extensions: { vector: extension },
-          clientExtensions: { live: extension },
+          mainThreadExtensions: { live: extension },
           devtoolsActions: [{ id: 'clear', label: 'Clear', run: noop }],
         },
-        'client',
+        'app',
       ),
     ).toEqual({
       dataDir: 'idb://app',
       extensions: ['vector', 'live'],
-      actions: [{ id: 'clear', label: 'Clear', side: 'client' }],
+      actions: [{ id: 'clear', label: 'Clear', side: 'app' }],
     })
     expect(describeInstance({}, 'server')).toEqual({ extensions: [], actions: [] })
   })
@@ -117,9 +118,9 @@ describe('runAction', () => {
 
   it('creates no context for an unknown id', async () => {
     const context = vi.fn<() => { value: number }>(() => ({ value: 0 }))
-    expect(await runAction(actions, 'client', 'missing', context)).toEqual({
+    expect(await runAction(actions, 'app', 'missing', context)).toEqual({
       ok: false,
-      error: 'No client action with the id "missing".',
+      error: 'No app action with the id "missing".',
     })
     expect(context).not.toHaveBeenCalled()
   })
@@ -199,7 +200,7 @@ describe('toSerializable', () => {
 
 describe('action types', () => {
   it('types the instance of a server action from the config extensions', () => {
-    definePGliteConfig({
+    definePGliteServerConfig({
       extensions: { live },
       devtoolsActions: [
         {
@@ -213,16 +214,29 @@ describe('action types', () => {
     })
   })
 
-  it('accepts an action written for fewer extensions', () => {
+  it("accepts an action written for fewer extensions, and keeps the config's own", () => {
     const plain: PGliteServerAction = {
       id: 'now',
       label: 'Now',
       run: ({ pg }) => pg.query('SELECT now()'),
     }
-    definePGliteConfig({ extensions: { live }, devtoolsActions: [plain] })
-    definePGliteClientConfig({
-      clientExtensions: { live },
+    const leader: PGliteAppAction = {
+      id: 'leader',
+      label: 'Leader',
+      run: ({ pg }) => pg.isLeader,
+    }
+
+    definePGliteServerConfig({
+      extensions: { live },
+      devtoolsActions: [plain],
+      init: (pg) => {
+        expectTypeOf(pg.live).not.toBeAny()
+      },
+    })
+    definePGliteAppConfig({
+      mainThreadExtensions: { live },
       devtoolsActions: [
+        leader,
         {
           id: 'live',
           label: 'Live',
@@ -231,6 +245,9 @@ describe('action types', () => {
           },
         },
       ],
+      init: (pg) => {
+        expectTypeOf(pg.live).not.toBeAny()
+      },
     })
   })
 
@@ -258,8 +275,8 @@ describe('action types', () => {
       devtools: { actions: [] },
     }
     expectTypeOf(moved).toEqualTypeOf<ModuleOptions>()
-    definePGliteConfig({
-      // @ts-expect-error -- `devtoolsActions` sit at the root of the config file
+    definePGliteServerConfig({
+      // @ts-expect-error -- `devtoolsActions` sit at the root of the config
       devtools: { actions: [] },
     })
   })
@@ -270,11 +287,11 @@ describe('action types', () => {
       socket: { actions: [] },
     }
     expectTypeOf(options).toEqualTypeOf<ModuleOptions>()
-    definePGliteConfig({
+    definePGliteServerConfig({
       // @ts-expect-error -- renamed to `devtoolsActions`
       actions: [],
     })
-    definePGliteClientConfig({
+    definePGliteAppConfig({
       // @ts-expect-error -- renamed to `devtoolsActions`
       actions: [],
     })

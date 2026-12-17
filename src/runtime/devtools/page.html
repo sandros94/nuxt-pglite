@@ -4,12 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>PGlite</title>
-    <!--
-      The PGlite tab of Nuxt DevTools: one static page, no build step. It talks
-      to the Nuxt process through the DevTools RPC, to Nitro through the dev
-      endpoint and to the app through the DevTools iframe client
-      (`window.__NUXT_DEVTOOLS__`, which DevTools sets on its iframes).
-    -->
+    <script type="importmap">
+      { "imports": { "@vitejs/devtools-kit/client": "%kit-client%" } }
+    </script>
     <style>
       :root {
         color-scheme: light;
@@ -376,14 +373,16 @@
         <p class="muted">Server and browser instances, the development socket, and your actions.</p>
       </div>
       <div class="spacer"></div>
-      <p id="status" class="muted">Connecting to Nuxt DevTools…</p>
+      <p id="status" class="muted" role="status">Connecting to Nuxt DevTools…</p>
     </header>
     <nav id="tabs" hidden></nav>
     <main id="app"></main>
 
     <script type="module">
-      // Kept in sync with the module: `RPC_NAMESPACE` in `src/dev.ts`, the
-      // bridge key in `src/runtime/client/plugins/devtools.client.ts`.
+      /**
+       * Must match `RPC_NAMESPACE` in `src/dev.ts`, which registers the functions called here, and
+       * `BRIDGE` in `src/runtime/app/plugins/devtools.client.ts`.
+       */
       const NAMESPACE = 'nuxt-pglite'
       const BRIDGE = Symbol.for('nuxt-pglite:devtools')
       const POLL_INTERVAL = 2000
@@ -391,7 +390,7 @@
       const app = document.getElementById('app')
       const status = document.getElementById('status')
 
-      /** Builds an element; strings become text nodes, never markup. */
+      /** Strings become text nodes, never markup. */
       function h(tag, props = {}, ...children) {
         const element = document.createElement(tag)
         for (const [key, value] of Object.entries(props)) {
@@ -416,43 +415,30 @@
         return error && typeof error.message === 'string' ? error.message : String(error)
       }
 
-      /**
-       * Resolves with the DevTools iframe client, which DevTools assigns to
-       * this frame's `__NUXT_DEVTOOLS__` (what `useDevtoolsClient()` from
-       * `@nuxt/devtools-kit/iframe-client` reads), now or once it does.
-       */
-      function connect() {
-        return new Promise((resolve) => {
-          let current = window.__NUXT_DEVTOOLS__
-          Object.defineProperty(window, '__NUXT_DEVTOOLS__', {
-            configurable: true,
-            get: () => current,
-            set(value) {
-              current = value
-              if (value) resolve(value)
-            },
-          })
-          if (current) resolve(current)
-        })
+      /** The client of Nuxt DevTools, through the import map the dev server fills in. */
+      async function connect() {
+        const { getDevToolsRpcClient } = await import('@vitejs/devtools-kit/client')
+        return getDevToolsRpcClient()
       }
 
-      /** Never throws: every failure is reported where the call was made. */
+      /** The module's functions on the server. DevTools rejects their calls until it trusts this browser. */
+      function serverRpc(client) {
+        const { rpc } = client.scope(NAMESPACE)
+        return {
+          getState: () => rpc.call('get-state'),
+          getNitroInstance: () => rpc.call('get-nitro-instance'),
+          runAction: (side, id) => rpc.call('run-action', side, id),
+          query: (sql) => rpc.call('query', sql),
+        }
+      }
+
+      /** Never throws: a failure becomes `{ ok: false, error }`. */
       async function attempt(call) {
         try {
           return await call()
         } catch (error) {
           return { ok: false, error: errorMessage(error) }
         }
-      }
-
-      async function nitro(route, body) {
-        const response = await fetch(route, {
-          method: body ? 'POST' : 'GET',
-          headers: { 'content-type': 'application/json' },
-          body: body && JSON.stringify(body),
-        })
-        if (!response.ok) throw new Error(`${route} answered ${response.status}.`)
-        return response.json()
       }
 
       function badge(on) {
@@ -565,7 +551,6 @@
         })
       }
 
-      // Last queries, newest first, per target: a small history survives reloads.
       const HISTORY_KEY = 'nuxt-pglite:sql-history'
       const HISTORY_SIZE = 20
       const TAB_KEY = 'nuxt-pglite:tab'
@@ -583,21 +568,17 @@
         try {
           localStorage.setItem(key, JSON.stringify(value))
         } catch {
-          // Storage may be unavailable; the history is a convenience only.
+          // Storage may be unavailable.
         }
       }
 
-      /**
-       * One editor for every instance: a toggle picks where the SQL runs,
-       * and the queries run before are kept to reload.
-       */
       function sqlPane(targets) {
         const available = targets.filter((target) => target.query)
         if (!available.length) {
           return h(
             'p',
             { class: 'muted' },
-            'No instance to query: enable the server or client side.',
+            'No instance to query: enable `pglite.server` or `pglite.app`.',
           )
         }
         let current = available[0]
@@ -722,10 +703,7 @@
         ]
       }
 
-      /**
-       * Where the server instance can be reached, with its info, actions and
-       * query function; `query` is unset when there is nothing to query.
-       */
+      /** `query` is unset when there is nothing to query. */
       async function serverTarget(rpc, state, view) {
         const { server, socket } = state
         const rows = [
@@ -748,39 +726,37 @@
           target.problem = 'No server instance in this app.'
           return target
         }
-        // Served over the socket, or created by Nitro's `usePGlite()`.
         const viaSocket = server.target === 'socket'
         rows.push(['Instance', viaSocket ? 'Development socket' : 'Nitro (usePGlite)'])
         const info = viaSocket
           ? server.instance
-          : await nitro(server.route).catch((error) => ({ error: errorMessage(error) }))
+          : await rpc.getNitroInstance().catch((error) => ({ error: errorMessage(error) }))
         if (info.error) {
           target.problem = info.error
           return target
         }
         rows.push(...instanceRows(info))
         target.actions = info.actions
-        target.run = viaSocket
-          ? (id) => rpc.runAction('server', id)
-          : (id) => nitro(server.route, { action: id })
-        target.query = viaSocket
-          ? (sql) => rpc.query(sql)
-          : (sql) => nitro(server.route, { query: sql })
+        target.run = (id) => rpc.runAction('server', id)
+        target.query = (sql) => rpc.query(sql)
         target.note = viaSocket
           ? 'Runs against the instance the socket serves.'
           : 'Runs in Nitro, through usePGlite().'
         return target
       }
 
-      function clientTarget(state) {
+      async function appTarget(state) {
         const rows = [
-          ['Enabled', badge(state.client.enabled)],
-          ['Eager', badge(state.client.eager)],
+          ['Enabled', badge(state.app.enabled)],
+          ['Eager', badge(state.app.eager)],
         ]
-        const target = { id: 'client', label: 'Client', rows, actions: [] }
-        if (!state.client.enabled) return target
-        // The app may reload: the bridge is looked up again on every run.
-        const bridge = () => window.__NUXT_DEVTOOLS__?.host?.nuxt?.[BRIDGE]
+        const target = { id: 'app', label: 'App', rows, actions: [] }
+        if (!state.app.enabled) return target
+        /**
+         * The app may reload, so this looks up the bridge again on every run.
+         * DevTools shows this page in a frame of the app's, where it keeps the app's instance.
+         */
+        const bridge = () => window.parent.__NUXT_DEVTOOLS_HOST__?.nuxt?.[BRIDGE]
         if (!bridge()) {
           target.problem = 'The app is not loaded, or has not loaded the PGlite plugin yet.'
           return target
@@ -790,12 +766,18 @@
           if (!current) throw new Error('The app is not loaded.')
           return current
         }
-        const info = bridge().describe()
+        const info = await bridge()
+          .describe()
+          .catch((error) => ({ error: errorMessage(error) }))
+        if (info.error) {
+          target.problem = info.error
+          return target
+        }
         rows.push(...instanceRows(info))
         target.actions = info.actions
         target.run = (id) => live().run(id)
         target.query = (sql) => live().query(sql)
-        target.note = 'Runs in the app, against its worker instance.'
+        target.note = 'Runs in the app, through usePGlite().'
         return target
       }
 
@@ -859,18 +841,18 @@
           refusal: state.server.refusal,
         }
         const server = await serverTarget(rpc, state, view)
-        const client = clientTarget(state)
+        const app = await appTarget(state)
 
         tabbed([
           {
             id: 'overview',
             label: 'Overview',
-            element: h('div', { class: 'pane' }, infoCard(server), infoCard(client)),
+            element: h('div', { class: 'pane' }, infoCard(server), infoCard(app)),
           },
           {
             id: 'sql',
             label: 'SQL',
-            element: h('div', { class: 'pane single' }, sqlPane([server, client])),
+            element: h('div', { class: 'pane single' }, sqlPane([server, app])),
           },
           {
             id: 'tools',
@@ -880,15 +862,15 @@
               { class: 'pane' },
               actionsCard(
                 'Server actions',
-                'From server/pglite.config.ts, run against the server instance.',
+                'From pglite.config.ts in the server directory, run against the server instance.',
                 server.actions,
                 server.run,
               ),
               actionsCard(
-                'Client actions',
-                'From app/pglite.config.ts, run in the app against its worker instance.',
-                client.actions,
-                client.run,
+                'App actions',
+                'From pglite.config.ts in the app directory, run in the app against its instance.',
+                app.actions,
+                app.run,
               ),
               actionsCard(
                 'Socket actions',
@@ -906,30 +888,42 @@
         return view
       }
 
-      // Only the connection count changes on its own, and the refusal with a
-      // reset; refreshing re-renders everything and drops the results shown.
+      /**
+       * Polling updates only the connection count, and refreshes when the
+       * refusal changes: a refresh drops the results shown.
+       */
       let live
-      async function refresh(rpc) {
-        try {
-          live = await render(rpc)
-        } catch (error) {
-          fail(error)
-        }
+      // One at a time: DevTools reports its trust while the first one may still be on its way.
+      let refreshing
+      function refresh(rpc) {
+        refreshing ??= render(rpc)
+          .then((view) => {
+            live = view
+          }, fail)
+          .finally(() => {
+            refreshing = undefined
+          })
+        return refreshing
       }
 
       function fail(error) {
         status.className = 'error'
-        status.textContent = errorMessage(error)
+        status.textContent =
+          error?.kind === 'auth'
+            ? 'Nuxt DevTools has not authorized this browser yet. Authorize it from the DevTools bar of the app.'
+            : errorMessage(error)
       }
 
-      const hint = setTimeout(() => {
-        status.textContent = 'Waiting for Nuxt DevTools: open this page from its PGlite tab.'
-      }, 3000)
-
       try {
+        // The client connects through the frame DevTools shows this page in.
+        if (window.parent === window) {
+          throw new Error('Open this page from the PGlite tab of Nuxt DevTools.')
+        }
         const client = await connect()
-        clearTimeout(hint)
-        const rpc = client.devtools.extendClientRpc(NAMESPACE, {})
+        const rpc = serverRpc(client)
+        client.events.on('rpc:is-trusted:updated', (trusted) => {
+          if (trusted && !live) refresh(rpc)
+        })
         await refresh(rpc)
         setInterval(async () => {
           if (document.hidden || !live) return

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, expectTypeOf, it } f
 import { applyMigrations } from '../../../src/runtime/migrations/apply'
 import { MigrationError } from '../../../src/runtime/migrations/errors'
 import { fromPool, type PoolLike } from '../../../src/runtime/migrations/executor'
+import { digestMigration } from '../../../src/runtime/migrations/files'
 import { createPGliteSocketServer } from '../../../src/runtime/socket/server'
 import type { PGliteSocketServer } from '../../../src/runtime/socket/server'
 import { createMigrationsDir } from './utils'
@@ -17,8 +18,6 @@ const FILES = {
   '0002_posts.sql': 'CREATE TABLE posts (id serial PRIMARY KEY, author int REFERENCES users (id));',
 }
 
-// What a migrated database holds, to compare one migrated through the pool
-// with one migrated directly.
 const snapshot = async (db: PGlite) => {
   const [tables, tracked, digests, users] = await Promise.all([
     db.query<{ name: string }>(
@@ -66,23 +65,25 @@ describe('fromPool', () => {
     expectTypeOf(pool).toExtend<PoolLike>()
   })
 
-  it('migrates as a direct PGlite does', async () => {
+  it('applies migrations through the pool, with the bookkeeping a direct PGlite leaves', async () => {
     const dir = await createMigrationsDir(FILES)
-    const direct = new PGlite()
 
-    try {
-      const [throughPool, directly] = await Promise.all([
-        applyMigrations(fromPool(pool), dir),
-        applyMigrations(direct, dir),
-      ])
-
-      expect(throughPool).toEqual(['0001_users', '0002_posts'])
-      expect(directly).toEqual(throughPool)
-      expect(await snapshot(db)).toEqual(await snapshot(direct))
-      expect(await applyMigrations(fromPool(pool), dir)).toEqual([])
-    } finally {
-      await direct.close()
-    }
+    expect(await applyMigrations(fromPool(pool), dir)).toEqual(['0001_users', '0002_posts'])
+    expect(await snapshot(db)).toEqual({
+      tables: [
+        { name: 'netlify.migrations' },
+        { name: 'nuxt_pglite.migration_digest' },
+        { name: 'public.posts' },
+        { name: 'public.users' },
+      ],
+      tracked: [{ name: '0001_users' }, { name: '0002_posts' }],
+      digests: [
+        { name: '0001_users', digest: digestMigration(FILES['0001_users/migration.sql']) },
+        { name: '0002_posts', digest: digestMigration(FILES['0002_posts.sql']) },
+      ],
+      users: [{ name: 'ada' }, { name: 'grace' }],
+    })
+    expect(await applyMigrations(fromPool(pool), dir)).toEqual([])
   })
 
   it('rolls back a failing migration and returns its connection', async () => {

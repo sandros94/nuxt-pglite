@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { isAbsolute, relative, resolve } from 'pathe'
 import {
@@ -5,9 +6,10 @@ import {
   addServerImports,
   addServerTemplate,
   addTypeTemplate,
-  findPath,
   importModule,
+  runWithNuxtContext,
   useLogger,
+  useRuntimeConfig,
   useTerminal,
 } from '@nuxt/kit'
 import type { Resolver } from '@nuxt/kit'
@@ -16,111 +18,93 @@ import defu from 'defu'
 import { createJiti } from 'jiti'
 import type { PGlite } from '@electric-sql/pglite'
 
-import type { PGliteConfig } from './runtime/core/config'
-import { resolveEnvConfig } from './runtime/core/kind'
-import { importServerConfig } from './runtime/core/load'
+import { configId } from './config'
+import type { ConfigFiles } from './config'
+import { importServerConfig } from './runtime/config/load'
+import { createHookContext, resolvePGliteConfig } from './runtime/core/config'
+import type {
+  PGliteHookContext,
+  PGliteRuntimeConfig,
+  ResolvedPGliteConfig,
+  SerializablePGliteOptions,
+} from './runtime/core/config'
 import { createPGliteSocketServer } from './runtime/socket/server'
 import { resolveSocketEnv } from './runtime/socket/env'
 import { createInstance } from './runtime/core/instance'
-import { createDataDirParents, hostDataDir } from './utils/data-dir'
+import { toHostDataDir } from './runtime/core/data-dir'
 import { resetInstance } from './instance'
 import { corePathForTypes, withoutExtension } from './utils/imports'
 import type { PGliteSocketServer } from './runtime/socket/server'
-import type { ServerOptions, SocketOptions } from './types'
+import type { ResolvedModuleOptions } from './options'
+import type { ModuleSocketOptions } from './types'
 
 const CONFIG_ID = '#pglite/server-config'
 
-/** What the development tooling needs from the server side. */
 export interface ServerSetup {
-  /** The development socket and the instance it serves, when it runs. */
   socket?: RunningSocket
+  /** What the Nuxt process presents to the development endpoint in Nitro. Each `nuxt dev` start has its own. */
+  devSecret?: string
 }
 
-/**
- * Registers the server side and, in `nuxt dev`, starts the socket: it serves
- * the same config file, so it is set up here even while the side is disabled.
- */
+/** Registers the server side and, in `nuxt dev`, starts the socket, which runs even with the server side disabled. */
 export async function setupServer(
-  options: ServerOptions,
-  socketOptions: boolean | SocketOptions,
+  { server: options, socket: socketOptions }: ResolvedModuleOptions,
+  { server: configPath }: ConfigFiles,
   nuxt: Nuxt,
   resolver: Resolver,
 ): Promise<ServerSetup> {
   const logger = useLogger('nuxt-pglite')
 
-  // A path from `nuxt.config` is resolved here, from the root directory; one
-  // from the config file is read at runtime and so is relative to the working
-  // directory, like Nitro's own storage.
-  const defaults = { dataDir: '.data/pglite', ...options.options }
-  const path = hostDataDir(defaults.dataDir)
+  const instanceOptions = { dataDir: '.data/pglite', ...options.options }
+  const path = toHostDataDir(instanceOptions.dataDir)
   if (path) {
-    defaults.dataDir = resolve(nuxt.options.rootDir, path)
+    instanceOptions.dataDir = resolve(nuxt.options.rootDir, path)
   }
 
-  const configPath = (await findPath(options.config, { cwd: nuxt.options.rootDir })) ?? undefined
-  if (configPath) {
-    // The socket's instance lives in this process, so a config change needs a restart.
-    nuxt.options.watch.push(configPath)
-  }
   if (configPath && !options.enabled && !socketOptions) {
     logger.warn(
-      `${relative(nuxt.options.rootDir, configPath)} found, but \`pglite.server\` and \`pglite.socket\` are disabled: it is not used.`,
+      `\`${relative(nuxt.options.rootDir, configPath)}\` is not used: \`pglite.server\` and \`pglite.socket\` are disabled.`,
     )
   }
 
-  // Env-only overrides: empty by default, config keeps precedence unless `NUXT_PGLITE_*` is set.
+  // Empty by default, so only `NUXT_PGLITE_*` variables override the config.
   nuxt.options.runtimeConfig.pglite = defu(nuxt.options.runtimeConfig.pglite, {
     url: '',
     dataDir: '',
   })
 
-  // The socket serves PGlite from this process, so it works as a dev-only
-  // database even when the server side (`usePGlite()`, PGlite in the bundle)
-  // is disabled for the build.
   const socket =
     nuxt.options.dev && socketOptions
       ? await startSocket(
           socketOptions === true ? {} : socketOptions,
           nuxt,
-          defaults,
+          instanceOptions,
           configPath,
           logger,
         )
       : undefined
 
   addServerTypes(configPath, resolver)
-  // The config file is typed with the helper even when only the socket loads
-  // it, so it comes from core rather than from the (then disabled) server entry.
-  // From the config file itself, not the core index: the index reaches the
-  // provider and its `import('@electric-sql/pglite')`, which Nitro would trace
-  // into the output even while the server side is disabled.
-  addServerImports([
-    {
-      name: 'definePGliteConfig',
-      as: 'definePGliteServerConfig',
-      from: resolver.resolve('./runtime/core/config'),
-    },
-  ])
   if (!options.enabled) {
     return { socket }
   }
 
-  // A full file path, so that any bundler resolves the generated import.
-  const kindPath = await resolver.resolvePath('./runtime/core/kind')
+  // A full file path, so any bundler resolves the generated import. Not the core index, which reaches the provider and its `import('@electric-sql/pglite')`.
+  const corePath = await resolver.resolvePath('./runtime/core/config')
+  const devSecret = nuxt.options.dev ? randomBytes(32).toString('hex') : undefined
 
   addServerTemplate({
     filename: CONFIG_ID,
     getContents: () =>
       [
-        `import { assertConfigKind, resolveEnvConfig } from ${JSON.stringify(kindPath)}`,
+        `import { resolvePGliteConfig } from ${JSON.stringify(corePath)}`,
         configPath
-          ? `import userConfig from ${JSON.stringify(configPath)}`
-          : `const userConfig = {}`,
-        `export const defaults = ${JSON.stringify(defaults)}`,
+          ? `import userConfig from ${JSON.stringify(configId(configPath, 'server'))}`
+          : `const userConfig = undefined`,
         `export const socketDataDir = ${JSON.stringify(socket?.dataDir)}`,
         `export const eager = ${String(options.eager)}`,
-        `assertConfigKind(userConfig, 'server', ${JSON.stringify(options.config)})`,
-        `export default resolveEnvConfig({ ...defaults, ...userConfig }, ${JSON.stringify(nuxtEnv(nuxt))})`,
+        `export const devSecret = ${JSON.stringify(devSecret)}`,
+        `export default resolvePGliteConfig(userConfig, ${JSON.stringify({ options: instanceOptions, dev: nuxt.options.dev })})`,
       ].join('\n'),
   })
   addServerImports([{ name: 'usePGlite', from: resolver.resolve('./runtime/server') }])
@@ -130,11 +114,7 @@ export async function setupServer(
     nitro3: resolver.resolve('./runtime/server/plugins/nitro3/pglite'),
   })
 
-  return { socket }
-}
-
-function nuxtEnv(nuxt: Nuxt) {
-  return { dev: nuxt.options.dev, test: nuxt.options.test }
+  return { socket, devSecret }
 }
 
 // Declared even while disabled, so the module's own sources type-check.
@@ -144,15 +124,14 @@ function addServerTypes(configPath: string | undefined, resolver: Resolver) {
       filename: 'types/nuxt-pglite-server.d.ts',
       getContents: () =>
         [
-          // No import statements: inside an ambient module declaration they may
-          // not name a path, but `import()` types may.
+          // No import statements: inside an ambient module declaration they may not name a path, but `import()` types may.
           `declare module '${CONFIG_ID}' {`,
-          `  export const defaults: import('${corePathForTypes(resolver, './types')}').SerializablePGliteOptions`,
           `  export const socketDataDir: string | undefined`,
           `  export const eager: boolean`,
+          `  export const devSecret: string | undefined`,
           configPath
-            ? `  const config: ReturnType<typeof import('${corePathForTypes(resolver, './runtime/core/kind')}').resolveEnvConfig<typeof import('${withoutExtension(configPath)}').default>>`
-            : `  const config: import('${corePathForTypes(resolver, './runtime/core/config')}').PGliteConfig`,
+            ? `  const config: import('${corePathForTypes(resolver, './runtime/server/config')}').ResolvedPGliteServerConfigOf<typeof import('${withoutExtension(configPath)}').default>`
+            : `  const config: import('${corePathForTypes(resolver, './runtime/core/config')}').ResolvedPGliteConfig`,
           `  export default config`,
           `}`,
         ].join('\n'),
@@ -161,63 +140,50 @@ function addServerTypes(configPath: string | undefined, resolver: Resolver) {
   )
 }
 
-/** The built-in `socket` action that recreates the socket's instance; registered in `src/dev.ts`. */
+/** The built-in `socket` action that recreates the socket's database. */
 export const RESET_ACTION = { id: 'reset-database', label: 'Reset database' } as const
 
 const REFUSAL_HINT = `Restart \`nuxt dev\` once the cause is fixed, or run the "${RESET_ACTION.label}" action (Nuxt DevTools, PGlite tab) to recreate the database from scratch.`
 
 export interface RunningSocket {
   server: PGliteSocketServer
-  /** The resolved server config the instance is created from. */
-  config: PGliteConfig
+  config: ResolvedPGliteConfig
   dataDir: string | undefined
-  /** The variables the socket exported, with their values. */
+  /** The variables the socket set, with their values. */
   env: Record<string, string>
-  /**
-   * Why the socket refuses clients: creating the instance, or its `init`,
-   * failed. Cleared by a successful reset.
-   */
+  /** Why creating the instance or its `init` failed, until a successful reset. */
   readonly failure: Error | undefined
-  /** The served instance, which lives in this process; throws while there is none. */
+  /** Throws while there is no instance. */
   use(): PGlite
-  /**
-   * Closes the instance, removes its data directory and creates it again,
-   * `init` included, behind the same URL. Connected clients are disconnected.
-   */
+  /** Recreates the instance from an empty data directory behind the same URL, disconnecting clients. */
   reset(): Promise<void>
 }
 
-/**
- * Serves PGlite from the Nuxt process rather than the Nitro one: it survives
- * server reloads and is reachable while the app builds or prerenders. A
- * failure to create the instance does not stop the dev server: the socket
- * comes up anyway and refuses clients with the reason, until a reset.
- */
+/** Starts the socket in the Nuxt process, refusing clients until a reset when the instance cannot be created. */
 async function startSocket(
-  socketOptions: SocketOptions,
+  socketOptions: ModuleSocketOptions,
   nuxt: Nuxt,
-  defaults: ServerOptions['options'],
+  instanceOptions: SerializablePGliteOptions,
   configPath: string | undefined,
   logger: ReturnType<typeof useLogger>,
 ): Promise<RunningSocket> {
-  // The actions run next to the socket rather than in it (`src/dev.ts`).
   const { env, provider, devtoolsActions: _actions, ...serverOptions } = socketOptions
 
-  // Through jiti rather than a bare import: the app's aliases (`~~`,
-  // `#pglite/*`, …) resolve in the file as they do in the server bundle.
-  // Uncached, as c12 does: a restart after a config edit runs in this same
-  // process, where a cached module would hand back the previous config.
+  // jiti, so the app's aliases (`~~`, `#pglite/*`) resolve as in the server bundle. Uncached: a restart after a config edit runs in this same process, where a cached module would return the previous config.
   const jiti = createJiti(nuxt.options.rootDir, {
     alias: nuxt.options.alias,
     moduleCache: false,
   })
-  const userConfig = configPath
-    ? await importServerConfig(configPath, (path) => jiti.import(path))
-    : {}
-  const config: PGliteConfig = resolveEnvConfig({ ...defaults, ...userConfig }, nuxtEnv(nuxt))
+  const config = resolvePGliteConfig(
+    configPath ? await importServerConfig(configPath, jiti) : undefined,
+    { options: instanceOptions, dev: nuxt.options.dev },
+  )
+  // `init` runs during this module's setup: runtime config that later modules add is not there yet.
+  const context: PGliteHookContext = createHookContext(() =>
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- typed loosely by `@nuxt/kit`
+    runWithNuxtContext(nuxt, () => useRuntimeConfig() as PGliteRuntimeConfig),
+  )
 
-  // Rendered by the `nuxt dev` UI when it runs, logged otherwise; the error
-  // of a socket that cannot listen propagates and is reported by Nuxt.
   const task = useTerminal().startTask('Starting PGlite…')
   const { PGlite } = await importModule<typeof import('@electric-sql/pglite')>(
     '@electric-sql/pglite',
@@ -226,16 +192,14 @@ async function startSocket(
 
   let db: PGlite | undefined
   let failure: Error | undefined
-  await createDataDirParents(config)
-    .then(() => createInstance(PGlite, config))
-    .then(
-      (created) => {
-        db = created
-      },
-      (error: unknown) => {
-        failure = asError(error)
-      },
-    )
+  await createInstance(PGlite, config, context).then(
+    (created) => {
+      db = created
+    },
+    (error: unknown) => {
+      failure = asError(error)
+    },
+  )
 
   const server = createPGliteSocketServer(db ?? null, {
     ...serverOptions,
@@ -251,7 +215,7 @@ async function startSocket(
       await server.refuse(failure, { hint: REFUSAL_HINT })
     }
     await server.listen()
-    // Inside the try: an `env` function may throw, once the socket listens.
+    // Inside the try: an `env` function may throw once the socket listens.
     variables = resolveSocketEnv({ env, provider }, server.url)
   } catch (error) {
     task.stop('PGlite socket could not start', 'failure')
@@ -272,8 +236,7 @@ async function startSocket(
     task.stop(listening)
   }
 
-  // Resets run one at a time; shutdown waits for the one in progress and
-  // refuses new ones, which would create an instance nothing closes.
+  // Resets run one at a time. Shutdown waits for the running one and refuses new ones, which would create an instance nothing closes.
   let resetting: Promise<void> = Promise.resolve()
   let closed = false
 
@@ -281,7 +244,7 @@ async function startSocket(
     let released = false
     let created: PGlite | undefined
     try {
-      created = await resetInstance(PGlite, config, async () => {
+      created = await resetInstance(PGlite, config, context, async () => {
         released = true
         await server.refuse(new Error('the database is being reset'))
         const previous = db
@@ -291,11 +254,10 @@ async function startSocket(
       db = created
       await server.serve(created)
     } catch (error) {
-      // Refused before anything was released: the instance keeps serving.
+      // A reset that fails before anything was released leaves the instance serving.
       if (released) {
         failure = asError(error)
-        // A new instance the socket could not serve is closed, rather than
-        // left holding the data directory for `use()` alone.
+        // Close an instance the socket could not serve, or it keeps holding the data directory.
         db = undefined
         await Promise.all([server.refuse(failure, { hint: REFUSAL_HINT }), created?.close()])
       }
@@ -336,15 +298,7 @@ async function startSocket(
   }
 }
 
-/**
- * Sets each variable that is still unset (an empty value counts as unset: a
- * `.env` line left blank), and returns those it set. Another module may set the same ones afterwards, e.g.
- * a database emulation in `nitro:init`: they are checked once Nitro is set up
- * and again once the dev server listens, with a warning for each that no
- * longer reaches the socket.
- * Those still holding the socket's values go back to what they held on
- * close, so that a restart exports its own.
- */
+/** Sets each unset or empty variable, warns about any that later stop holding the socket's value, and restores them on close. */
 function exportEnv(
   variables: Record<string, string>,
   nuxt: Nuxt,
@@ -388,7 +342,6 @@ function exportEnv(
   return exported
 }
 
-/** Puts a variable back to what it held before the socket set it. */
 function restore(name: string, value: string | undefined): void {
   if (value === undefined) {
     delete process.env[name]

@@ -1,20 +1,9 @@
-import { fileURLToPath } from 'node:url'
-
-// The module's alias rather than `nuxt-pglite/migrations`: the socket loads this
-// file through jiti, which cannot resolve the stub's exports (they point at `.js`
-// files that exist only as `.ts` in the monorepo).
+// The module's alias rather than `nuxt-pglite/migrations`, because the socket loads this file through jiti. jiti cannot resolve the stub's exports: they point at `.js` files that exist only as `.ts` in the monorepo.
 import { applyMigrations } from '#pglite/migrations'
 
-// The directory Netlify applies on deploy, absolute so that it does not depend
-// on where `nuxt dev` is started from.
-const migrations = fileURLToPath(new URL('../netlify/database/migrations', import.meta.url))
-
-/**
- * The instance the development socket serves in `nuxt dev`. The server side
- * is disabled, so nothing of this file reaches the build.
- */
+/** The instance the development socket serves in `nuxt dev`. The server side is disabled, so nothing of it reaches the build. */
 export default definePGliteServerConfig({
-  init: (pg) => applyMigrations(pg, migrations),
+  init: (pg, { runtimeConfig }) => applyMigrations(pg, runtimeConfig.migrationsDir),
   devtoolsActions: [
     {
       id: 'seed-visits',

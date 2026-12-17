@@ -19,7 +19,7 @@ async function request(method: 'GET' | 'POST') {
   }
 }
 
-/** The `503` the route answers without a database is a warning; any other failure is an error. */
+/** The `503` the route answers without a database is a warning. Any other failure is an error. */
 function failure(error: unknown): State {
   if (error instanceof FetchError && error.data) {
     const data = error.data as { statusMessage?: string; message?: string; data?: DatabaseError }

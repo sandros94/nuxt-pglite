@@ -1,10 +1,9 @@
 import { live } from '@electric-sql/pglite/live'
 import { vector } from '@electric-sql/pglite-pgvector'
 
-export default definePGliteClientConfig({
-  dataDir: 'idb://nuxt-pglite',
+export default definePGliteAppConfig({
   extensions: { vector },
-  clientExtensions: { live },
+  mainThreadExtensions: { live },
   init: async (pg) => {
     await pg.exec('CREATE EXTENSION IF NOT EXISTS vector')
   },

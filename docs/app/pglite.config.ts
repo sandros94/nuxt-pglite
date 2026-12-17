@@ -1,11 +1,9 @@
 import { live } from '@electric-sql/pglite/live'
 
-// Imported explicitly: the worker bundle has no auto-imports.
 import { PLANETS_SQL, TODOS_SQL } from './utils/examples'
 
-export default definePGliteClientConfig({
-  dataDir: 'idb://nuxt-pglite-docs',
-  clientExtensions: { live },
+export default definePGliteAppConfig({
+  mainThreadExtensions: { live },
   init: async (pg) => {
     await pg.exec(TODOS_SQL + PLANETS_SQL)
   },
