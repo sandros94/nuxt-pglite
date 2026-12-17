@@ -21,5 +21,10 @@ defineOgImage('Docs', { title, description })
 </script>
 
 <template>
-  <ContentRenderer v-if="page" :value="page" :prose="false" :components="{ a: 'prose-a' }" />
+  <ContentRenderer
+    v-if="page"
+    :value="page"
+    :prose="false"
+    :components="{ a: 'prose-a', pre: 'prose-pre' }"
+  />
 </template>

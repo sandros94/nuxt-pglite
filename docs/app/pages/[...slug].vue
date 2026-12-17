@@ -13,7 +13,7 @@ const navigation = inject<Ref<ContentNavigationItem[]>>('navigation')
 const routePath = computed(() => withoutTrailingSlash(route.path))
 
 const { data: page } = await useAsyncData(routePath.value, () =>
-  queryCollection('docs').path(routePath.value).first(),
+  queryCollection('docs').where('extension', '=', 'md').path(routePath.value).first(),
 )
 if (!page.value) {
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })

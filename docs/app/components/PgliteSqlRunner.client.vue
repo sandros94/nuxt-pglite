@@ -26,12 +26,26 @@ function columnsOf(result: StatementResult): TableColumn<unknown[]>[] {
   }))
 }
 
-async function run() {
+async function run(reset = false) {
+  if (running.value) return
+  if (
+    reset &&
+    !window.confirm(
+      'Replace all rows in planets with the original sample data? Your changes to this table will be lost.',
+    )
+  )
+    return
+
   running.value = true
   error.value = undefined
   const started = performance.now()
   try {
     const pg = await usePGlite()
+    if (reset) {
+      await pg.exec(`DROP TABLE IF EXISTS planets; ${PLANETS_SQL}`)
+      sql.value = props.query
+    }
+
     // `rowMode: 'array'` returns rows as arrays, which PGlite's types do not express.
     const output = (await pg.exec(sql.value, { rowMode: 'array' })) as Results<unknown[]>[]
     results.value = output.map((result) => ({
@@ -48,13 +62,7 @@ async function run() {
   }
 }
 
-async function reseed() {
-  const pg = await usePGlite()
-  await pg.exec(`DROP TABLE IF EXISTS planets; ${PLANETS_SQL}`)
-  await run()
-}
-
-onMounted(run)
+onMounted(() => run())
 </script>
 
 <template>
@@ -70,12 +78,13 @@ onMounted(run)
         </div>
         <div class="flex gap-2">
           <UButton
-            label="Reseed"
+            label="Reset planets"
             icon="i-lucide-rotate-ccw"
             color="neutral"
             variant="ghost"
             size="sm"
-            @click="reseed"
+            :disabled="running"
+            @click="run(true)"
           />
           <UButton
             label="Run"
@@ -83,26 +92,28 @@ onMounted(run)
             size="sm"
             :loading="running"
             data-testid="sql-run"
-            @click="run"
+            @click="run()"
           />
         </div>
       </div>
     </template>
 
+    <label class="block px-4 pt-3 text-xs text-muted" for="browser-sql">Local SQL</label>
     <UTextarea
+      id="browser-sql"
       v-model="sql"
+      name="sql"
       :rows="3"
       autoresize
       variant="none"
       class="w-full border-b border-default font-mono"
       :ui="{ base: 'font-mono text-sm px-4 py-3' }"
-      aria-label="SQL"
       data-testid="sql-input"
-      @keydown.meta.enter.prevent="run"
-      @keydown.ctrl.enter.prevent="run"
+      @keydown.meta.enter.prevent="run()"
+      @keydown.ctrl.enter.prevent="run()"
     />
 
-    <div data-testid="sql-results">
+    <div data-testid="sql-results" aria-live="polite" :aria-busy="running">
       <UAlert
         v-if="error"
         color="error"
@@ -120,16 +131,15 @@ onMounted(run)
           sticky
         />
         <p v-else class="px-4 py-3 text-sm text-muted">
-          OK{{ result.affectedRows ? `, ${result.affectedRows} row(s) affected` : '' }}
+          {{ result.affectedRows === undefined ? 'Done' : `Rows affected: ${result.affectedRows}` }}
         </p>
       </template>
     </div>
 
     <template #footer>
       <p class="text-xs text-muted">
-        Runs in a Web Worker, stored in IndexedDB. Try <code>INSERT</code>,
-        <code>CREATE TABLE</code> or several statements at once; <kbd>Ctrl</kbd>/<kbd>⌘</kbd> +
-        <kbd>Enter</kbd> runs them.
+        Changes stay in this browser. Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> or <kbd>⌘</kbd> +
+        <kbd>Enter</kbd> to run all statements.
       </p>
     </template>
   </UCard>

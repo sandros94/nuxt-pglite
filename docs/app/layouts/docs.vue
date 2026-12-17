@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Each area (Guide, Recipes, Reference) has its own sidebar: its tree only.
 const { area } = useDocsAreas()
 </script>
 

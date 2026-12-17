@@ -54,7 +54,6 @@ export default defineNuxtConfig({
   },
 
   site: {
-    // Placeholder until the production domain is settled. `NUXT_SITE_URL` overrides it.
     url: 'https://nuxt-pglite.s94.dev',
     name: 'Nuxt PGlite',
   },
@@ -100,7 +99,7 @@ export default defineNuxtConfig({
     domain: 'https://nuxt-pglite.s94.dev',
     title: 'Nuxt PGlite',
     description:
-      'A Nuxt module for PGlite: an embedded Postgres on the server, a development socket for your Postgres tooling, and an in-browser database with live queries.',
+      'Run Postgres in the browser, embed it in Nuxt server routes or connect a Postgres driver to PGlite during development.',
     full: {
       title: 'Nuxt PGlite - Full Documentation',
       description: 'The full documentation of Nuxt PGlite.',
@@ -115,6 +114,11 @@ export default defineNuxtConfig({
         title: 'Recipes',
         contentCollection: 'docs',
         contentFilters: [{ field: 'path', operator: 'LIKE', value: '/recipes%' }],
+      },
+      {
+        title: 'Deploy',
+        contentCollection: 'docs',
+        contentFilters: [{ field: 'path', operator: 'LIKE', value: '/deploy%' }],
       },
       {
         title: 'Reference',
@@ -136,11 +140,18 @@ export default defineNuxtConfig({
     // The areas without an index page open on their first page.
     '/recipes': { redirect: '/recipes/migrations' },
     '/reference': { redirect: '/reference/config-files' },
-    '/guide/migration': { redirect: '/guide/migration/from-v0.4' },
-    '/guide/migration/from-v0.4': { prerender: true },
-    // Where pages used to live.
+    '/guide/migration': { redirect: { to: '/guide/upgrade', statusCode: 301 } },
+    '/guide/migration/from-v0.4': { redirect: { to: '/guide/upgrade', statusCode: 301 } },
+    '/guide/server/options': { redirect: { to: '/guide/server/storage', statusCode: 301 } },
+    '/guide/server/advanced': { redirect: { to: '/guide/server/lifecycle', statusCode: 301 } },
     '/guide/client': { redirect: { to: '/guide/app', statusCode: 301 } },
+    '/guide/client/advanced': { redirect: { to: '/guide/app/storage', statusCode: 301 } },
     '/guide/client/**': { redirect: { to: '/guide/app/**', statusCode: 301 } },
+    '/guide/app/advanced': { redirect: { to: '/guide/app/storage', statusCode: 301 } },
+    '/guide/socket/options': { redirect: { to: '/guide/socket/tools', statusCode: 301 } },
+    '/guide/socket/advanced': { redirect: { to: '/guide/socket/limits', statusCode: 301 } },
+    '/recipes/deploy': { redirect: { to: '/deploy', statusCode: 301 } },
+    '/recipes/deploy/**': { redirect: { to: '/deploy/**', statusCode: 301 } },
   },
 
   prerender: {

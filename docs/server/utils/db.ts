@@ -22,6 +22,12 @@ function queryable(http: HttpClient): HttpClient {
 
 function createDB() {
   const client: DatabaseConnection = getDatabase()
+  if (client.driver === 'server') {
+    client.pool.on('error', (error) => {
+      console.warn('An idle Postgres connection closed:', error.message)
+    })
+    useNitroApp().hooks.hookOnce('close', () => client.pool.end())
+  }
   return drizzle({
     client:
       client.driver === 'serverless'

@@ -1,29 +1,63 @@
-# nuxt-pglite
+# Nuxt PGlite
 
-[![npm version](https://npmx.dev/api/registry/badge/version/nuxt-pglite?name=true)](https://npmx.dev/package/nuxt-pglite) [![npm downloads](https://npmx.dev/api/registry/badge/downloads/nuxt-pglite)](https://npmx.dev/package/nuxt-pglite) [![bundle size](https://npmx.dev/api/registry/badge/size/nuxt-pglite)](https://npmx.dev/package/nuxt-pglite) [![Netlify Status](https://api.netlify.com/api/v1/badges/d0b05a02-7539-41e9-b3c4-dbac0fcfba80/deploy-status)](https://app.netlify.com/projects/nuxt-pglite/deploys)
+[![npm version](https://npmx.dev/api/registry/badge/version/nuxt-pglite?name=true)](https://npmx.dev/package/nuxt-pglite) [![npm downloads](https://npmx.dev/api/registry/badge/downloads/nuxt-pglite)](https://npmx.dev/package/nuxt-pglite)
 
-[PGlite](https://pglite.dev) tooling for Nuxt. A Postgres you don't run in development, swapped for a real one in production without touching your code. Or an embedded one, on the server or in the browser, when you need it.
+Run Postgres inside a Nuxt app with [PGlite](https://pglite.dev), a build of PostgreSQL for WebAssembly.
 
-> **📖 Documentation: [nuxt-pglite.s94.dev](https://nuxt-pglite.s94.dev)**
+- [In the browser](https://nuxt-pglite.s94.dev/guide/app), keep data on the device and update Vue components when a query result changes.
+- [On the server](https://nuxt-pglite.s94.dev/guide/server), let Nitro routes share a database on disk. You can run both. They store data separately.
+- [During development](https://nuxt-pglite.s94.dev/guide/socket), connect `pg`, Drizzle or `psql` to a local Postgres URL. No container to start, no asking your project manager for one more development database.
 
-## Features
-
-- **Server**: a lazily created PGlite instance for your Nitro routes (`usePGlite()`), configured in `server/pglite.config.ts` with your own extensions and `init`.
-- **Development socket**: that instance served over the Postgres wire protocol while `nuxt dev` runs. `pg`, postgres.js, Drizzle, Kysely, `drizzle-kit`, `psql` reach it through `DATABASE_URL` (or a provider's variables), exactly as they reach Postgres in production. With the server side off, nothing of PGlite reaches the build.
-- **App**: an in-browser PGlite in a Web Worker shared between tabs, with live-query composables, configured in `app/pglite.config.ts`. Off by default.
-- **Migrations**: `nuxt-pglite/migrations` applies a folder of SQL files from `init`, with the bookkeeping platforms such as Netlify Database use on deploy, and refuses files edited after they ran.
-- **Testing**: `nuxt-pglite/testing` builds databases from your config, forks them per test and serves them over the socket. `nuxt-pglite/testing/vitest` wires one per run.
-- **DevTools**: a tab with an SQL editor and actions that run on the server, in the browser or next to the socket (seed, reset, `drizzle-kit`…).
-- **Nuxt 4 and 5** (Nitro 2 and 3), Node, Bun and Deno, with `@electric-sql/pglite` as a peer dependency, so you pick the version and the types follow your config.
+[Try the browser and server demos](https://nuxt-pglite.s94.dev/) · [Documentation](https://nuxt-pglite.s94.dev/guide) · [API reference](https://nuxt-pglite.s94.dev/reference/exports)
 
 ## Install
 
+In a Nuxt 4.7 or later project:
+
 ```sh
-npx nuxi module add nuxt-pglite
-npx nypm install @electric-sql/pglite
+npm install nuxt-pglite @electric-sql/pglite
 ```
 
-## Quickstart
+## Choose where your query runs
+
+### In a Vue component
+
+Enable the browser database. Leave out `server: { enabled: false }` if you also want the server database.
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['nuxt-pglite'],
+  pglite: {
+    app: { enabled: true, options: { dataDir: 'idb://my-app' } },
+    server: { enabled: false },
+  },
+})
+```
+
+```vue
+<!-- app/components/Die.client.vue -->
+<script setup lang="ts">
+const roll = ref<number>()
+
+async function rollDie() {
+  const pg = await usePGlite()
+  const { rows } = await pg.query<{ roll: number }>('SELECT 1 + floor(random() * 6)::int AS roll')
+  roll.value = rows[0]?.roll
+}
+</script>
+
+<template>
+  <button @click="rollDie">Roll a die</button>
+  <output>{{ roll }}</output>
+</template>
+```
+
+Add `<Die />` to `app/app.vue`. The query runs in a worker. For a list that updates across tabs, try [live queries](https://nuxt-pglite.s94.dev/guide/app/live-queries).
+
+### In a server route
+
+The module enables the server database by default. It opens `.data/pglite` on the first call.
 
 ```ts
 // nuxt.config.ts
@@ -33,69 +67,66 @@ export default defineNuxtConfig({
 ```
 
 ```ts
-// server/api/hello.get.ts
+// server/api/time.get.ts
 export default defineEventHandler(async () => {
   const pg = await usePGlite()
-  return pg.query('SELECT now()')
+  const { rows } = await pg.query('SELECT now() AS time')
+  return rows[0]
 })
 ```
 
-PGlite in development only, a real Postgres in production:
+Run `npx nuxt dev` and open `/api/time`. To keep data across deployments, give one server process a [persistent volume](https://nuxt-pglite.s94.dev/deploy/docker).
+
+### Through your Postgres driver
+
+Keep your existing driver and read `process.env.DATABASE_URL` on the server. If you already set that variable, unset it before starting Nuxt to use the local database.
 
 ```ts
 // nuxt.config.ts
-import { fileURLToPath } from 'node:url'
-
 export default defineNuxtConfig({
   modules: ['nuxt-pglite'],
   pglite: {
     server: { enabled: false },
-    socket: true, // exports DATABASE_URL while `nuxt dev` runs
-  },
-  runtimeConfig: {
-    // Absolute, so that it does not depend on where `nuxt dev` is started from.
-    migrationsDir: fileURLToPath(new URL('./server/database/migrations', import.meta.url)),
+    socket: true,
   },
 })
 ```
 
-```ts
-// server/pglite.config.ts
-import { applyMigrations } from 'nuxt-pglite/migrations'
+`npx nuxt dev` prints a Postgres URL and sets it in the Nuxt process. The socket stops with Nuxt. In production, set `DATABASE_URL` to your own Postgres instance. [Build a route with `pg`](https://nuxt-pglite.s94.dev/guide/socket/development-only).
 
-export default definePGliteServerConfig({
-  init: (pg, { runtimeConfig }) => applyMigrations(pg, runtimeConfig.migrationsDir),
-})
+## Develop and deploy
+
+- [Run SQL and seed data in DevTools](https://nuxt-pglite.s94.dev/guide/devtools)
+- [Apply SQL migrations](https://nuxt-pglite.s94.dev/recipes/migrations)
+- [Give each test a fresh database](https://nuxt-pglite.s94.dev/recipes/testing/isolation)
+- Deploy to [Docker](https://nuxt-pglite.s94.dev/deploy/docker), [Netlify](https://nuxt-pglite.s94.dev/deploy/netlify), [Neon](https://nuxt-pglite.s94.dev/deploy/neon), [Cloudflare Workers](https://nuxt-pglite.s94.dev/deploy/cloudflare) or [another Postgres host](https://nuxt-pglite.s94.dev/deploy/postgres).
+
+## Contribute
+
+Clone the repository and install Node.js 24.17 or later and the pnpm version in `package.json`.
+
+```sh
+pnpm install
+pnpm dev:prepare
+pnpm dev
 ```
 
-Guides, recipes and the reference live at **[nuxt-pglite.s94.dev](https://nuxt-pglite.s94.dev)**:
+`pnpm dev` opens `playgrounds/basic`. Use `pnpm -F ./playgrounds/nuxt-4-cloudflare dev` for a specific playground or `pnpm run docs` for the docs site.
 
-- [Getting started →](https://nuxt-pglite.s94.dev/guide)
-- [Server →](https://nuxt-pglite.s94.dev/guide/server)
-- [Development socket →](https://nuxt-pglite.s94.dev/guide/socket)
-- [App →](https://nuxt-pglite.s94.dev/guide/app)
-- [DevTools →](https://nuxt-pglite.s94.dev/guide/devtools)
-- [Migrations →](https://nuxt-pglite.s94.dev/recipes/migrations)
-- [Testing →](https://nuxt-pglite.s94.dev/recipes/testing)
-- [Deploy →](https://nuxt-pglite.s94.dev/recipes/deploy): any Postgres, Netlify Database, Neon, Cloudflare Hyperdrive
-- [Reference →](https://nuxt-pglite.s94.dev/reference/config-files): config files, module and socket options, exports, hooks, environment
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm exec playwright install chromium
+pnpm test:browser
+```
 
-## Development
+`pnpm build` builds the package. Run `pnpm dev:prepare` again to point the playgrounds back at the source.
 
 <details>
+<summary>Check the suite against the Nuxt 5 nightly</summary>
 
-<summary>local development</summary>
-
-- Clone this repository
-- Install latest LTS version of [Node.js](https://nodejs.org/en/)
-- Enable [Corepack](https://github.com/nodejs/corepack) using `corepack enable`
-- Install dependencies using `pnpm install`, then `pnpm dev:prepare` (stubs `dist/`, prepares the playgrounds, the test fixtures and the docs)
-- Develop with `pnpm dev` (`playgrounds/basic`), `pnpm -F ./playgrounds/<name> dev` (any other playground) or `pnpm run docs` (documentation site)
-- Run tests using `pnpm test`, and `pnpm lint`, `pnpm fmt` and `pnpm typecheck` for the rest
-- Run the browser tests using `pnpm test:browser`, after `pnpm exec playwright install chromium`
-- Build with `pnpm build`, then restore the stub with `pnpm dev:prepare`
-
-The suite also runs against the Nuxt 5 nightly, locally only until Nuxt 5 reaches a release candidate. Append the overrides to `pnpm-workspace.yaml`, install without the frozen lockfile, run the checks, then revert both files:
+In a disposable copy, add these overrides to `pnpm-workspace.yaml`:
 
 ```yaml
 overrides:
@@ -105,7 +136,10 @@ overrides:
 ```
 
 ```sh
-pnpm install --no-frozen-lockfile && pnpm typecheck && pnpm test
+pnpm install --no-frozen-lockfile
+pnpm dev:prepare
+pnpm typecheck
+pnpm test
 ```
 
 </details>
@@ -115,13 +149,5 @@ pnpm install --no-frozen-lockfile && pnpm typecheck && pnpm test
 <!-- automd:contributors license=MIT -->
 
 Published under the [MIT](https://github.com/sandros94/nuxt-pglite/blob/main/LICENSE) license. Made by [community](https://github.com/sandros94/nuxt-pglite/graphs/contributors) 💛 <br><br> <a href="https://github.com/sandros94/nuxt-pglite/graphs/contributors"> <img src="https://contrib.rocks/image?repo=sandros94/nuxt-pglite" /> </a>
-
-<!-- /automd -->
-
-<!-- automd:with-automd -->
-
----
-
-_🤖 auto updated with [automd](https://automd.unjs.io)_
 
 <!-- /automd -->

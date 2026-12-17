@@ -4,6 +4,14 @@ export default defineAppConfig({
       primary: 'green',
       neutral: 'neutral',
     },
+    prose: {
+      code: { base: 'wrap-anywhere' },
+      pre: { slots: { filename: 'wrap-anywhere pe-8' } },
+      codeIcon: {
+        jsonc: 'i-vscode-icons-file-type-json',
+        dockerignore: 'i-vscode-icons-file-type-docker',
+      },
+    },
     footer: {
       slots: {
         root: 'border-t border-default',

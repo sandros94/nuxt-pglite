@@ -1,85 +1,68 @@
 ---
 seo:
-  title: Nuxt PGlite
-  description: Embedded Postgres for Nuxt. A PGlite instance for your server routes, a development socket for your Postgres tooling, and an in-browser database with live queries.
+  title: Nuxt PGlite | Postgres in the browser, on the server or just for development
+  description: Run Postgres inside your Nuxt app. Store data on a device, share a database across server routes or connect your usual Postgres tools to a local URL.
 ---
 
 ::u-page-hero{class="dark:bg-gradient-to-b from-neutral-900 to-neutral-950"}
----
-orientation: horizontal
----
 #top
 :hero-background
 
 #title
-Postgres in your [Nuxt app]{.text-primary}, no server to run.
+[Postgres]{.text-primary} inside Nuxt
 
 #description
-Nuxt PGlite wires [PGlite](https://pglite.dev), Postgres compiled to WebAssembly, into Nuxt: an instance for your server routes, the same database over a Postgres URL while `nuxt dev` runs, and an in-browser database with live queries.
+Run [PGlite](https://pglite.dev) in the browser, on the server or both. If you only need a local database for development, connect your usual Postgres driver to it.
 
 #links
   :::u-button
   ---
-  to: /guide
+  to: /guide/quick-start
   size: xl
   trailing-icon: i-lucide-arrow-right
   ---
-  Get started
+  Run your first query
   :::
 
   :::u-button
   ---
-  icon: i-simple-icons-github
+  to: /guide/installation
   color: neutral
   variant: outline
   size: xl
-  to: https://github.com/sandros94/nuxt-pglite
-  target: _blank
+  icon: i-lucide-download
   ---
-  Star on GitHub
-  :::
-
-#default
-  :::prose-pre
-  ---
-  code: |
-    export default defineNuxtConfig({
-      modules: ['nuxt-pglite'],
-      pglite: {
-        socket: { port: 5433 }, // a Postgres URL while `nuxt dev` runs
-        app: { enabled: true },
-      },
-    })
-  filename: nuxt.config.ts
-  ---
-
-  ```ts [nuxt.config.ts]
-  export default defineNuxtConfig({
-    modules: ['nuxt-pglite'],
-    pglite: {
-      socket: { port: 5433 }, // a Postgres URL while `nuxt dev` runs
-      app: { enabled: true },
-    },
-  })
-  ```
+  Install the module
   :::
 ::
 
-::u-page-section{class="dark:bg-neutral-950"}
+::u-page-section
 #title
-Three pieces, use any of them
+Where should the data live?
 
 #features
+  :::u-page-feature
+  ---
+  icon: i-lucide-monitor-smartphone
+  to: /guide/app
+  ---
+  #title
+  On this device
+
+  #description
+  Keep a draft in IndexedDB. Edit it in one tab and watch a live query update the other, without a request to your server.
+  :::
+
   :::u-page-feature
   ---
   icon: i-lucide-server
   to: /guide/server
   ---
   #title
-  Server instance
+  On your Nuxt server
 
   #description
-  `usePGlite()` in your Nitro routes: a lazily created PGlite, configured in `server/pglite.config.ts`, typed from its extensions.
+  Share a database across requests. Nitro opens it on first use and stores its files on disk.
   :::
 
   :::u-page-feature
@@ -88,52 +71,46 @@ Three pieces, use any of them
   to: /guide/socket
   ---
   #title
-  Development socket
+  On each developer’s machine
 
   #description
-  The same database over the Postgres wire protocol in `nuxt dev`. `pg`, postgres.js, Drizzle, `drizzle-kit` and `psql` connect through `DATABASE_URL`.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-monitor-smartphone
-  to: /guide/app
-  ---
-  #title
-  In-browser database
-
-  #description
-  PGlite in a Web Worker shared between tabs, with `useLiveQuery()` keeping your components in sync with the data.
+  Start Nuxt and get a Postgres URL for `pg`, Drizzle and `psql`. No container, no extra managed database. Your project manager can close that ticket.
   :::
 ::
 
-::u-page-section{class="dark:bg-neutral-950"}
+::u-page-section
 #title
-And what goes with them
+One query, two dice
+
+#description
+Roll in your browser, then fetch the server’s roll. Both databases run the SQL below. Only the second button calls the API.
+
+#default
+  :::pglite-dice
+  :::
+
+  ```sql
+  SELECT 1 + floor(random() * 6)::int AS roll
+  ```
+
+  [Build both examples](/guide/quick-start) or [edit SQL in your browser](/guide/app).
+::
+
+::u-page-section
+#title
+From development to deployment
 
 #features
   :::u-page-feature
   ---
-  icon: i-lucide-cloud-upload
-  to: /recipes/deploy
+  icon: i-lucide-terminal
+  to: /guide/devtools
   ---
   #title
-  PGlite in dev, Postgres in prod
+  Inspect the database
 
   #description
-  Develop against PGlite with no database to install, deploy against any Postgres with the same driver code and nothing of PGlite in the build.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-database-backup
-  to: /recipes/migrations
-  ---
-  #title
-  Migrations
-
-  #description
-  A folder of SQL files, applied from `init` in development and by you or your platform in production.
+  Run SQL, load sample rows or open Drizzle Studio from Nuxt DevTools.
   :::
 
   :::u-page-feature
@@ -142,45 +119,21 @@ And what goes with them
   to: /recipes/testing
   ---
   #title
-  Testing
+  Test with your schema
 
   #description
-  A database built from your app's config for the test suite, in memory and forkable per test.
+  Run migrations once and give each test a copy it can change.
   :::
 
   :::u-page-feature
   ---
-  icon: i-lucide-wrench
-  to: /guide/devtools
+  icon: i-lucide-cloud-upload
+  to: /deploy
   ---
   #title
-  DevTools tab
+  Choose a deployment
 
   #description
-  Inspect each instance, run SQL against it and trigger your own actions: seeding, resets, migration CLIs.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-package
-  to: /recipes/outside-nuxt
-  ---
-  #title
-  Outside Nuxt
-
-  #description
-  The config helper, the lazy provider and the socket server ship as their own entries, usable from any Node, Bun or Deno server.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-code-xml
-  to: /reference/config-files
-  ---
-  #title
-  Reference
-
-  #description
-  Every option, export, hook and environment variable, with its type and default.
+  Keep PGlite on a Docker volume or connect to Postgres on Netlify, Neon, Cloudflare Workers or your own host.
   :::
 ::
