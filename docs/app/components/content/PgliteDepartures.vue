@@ -10,11 +10,15 @@ import {
 import { TOGGLE_PIN_SQL, WATCH_PINS_SQL } from '#shared/departures'
 import { DOCS_DATABASE } from '~/utils/examples'
 
+const { selected = true } = defineProps<{ selected?: boolean }>()
 const board = useTemplateRef('board')
-const visible = useElementVisibility(board)
-const tab = useDocumentVisibility()
+const inViewport = useElementVisibility(board)
+const documentVisibility = useDocumentVisibility()
+const visible = computed(
+  () => selected && inViewport.value && documentVisibility.value === 'visible',
+)
 const paused = ref(false)
-const active = computed(() => visible.value && tab.value === 'visible' && !paused.value)
+const active = computed(() => visible.value && !paused.value)
 const time = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
@@ -47,17 +51,13 @@ const countdown = computed(() => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 })
 
-const { pause, resume } = useIntervalFn(
-  () => {
-    now.value = Date.now() + clockOffset
-  },
-  1000,
-  {
-    immediate: false,
-    immediateCallback: true,
-  },
-)
-watch(active, (running) => (running ? resume() : pause()))
+function tick() {
+  now.value = Date.now() + clockOffset
+}
+
+useIntervalFn(tick, 1000)
+// Background tabs can throttle timers. Check the current time before deciding to refresh.
+whenever(active, tick)
 watch(
   () => active.value && (!next.value || next.value <= now.value),
   (due) => {
@@ -105,7 +105,7 @@ function openPins() {
   return (connection ??= subscribe())
 }
 
-whenever(startedElsewhere, openPins, { once: true })
+whenever(() => visible.value && startedElsewhere.value, openPins, { once: true })
 whenever(
   visible,
   async () => {

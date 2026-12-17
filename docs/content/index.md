@@ -44,25 +44,9 @@ Run [PGlite](https://pglite.dev) in the browser, on your server or just for deve
   :::
 
 #default
-  :::u-tabs
-  ---
-  class: 'min-w-0 w-full max-w-2xl mx-auto lg:min-h-120'
-  ui:
-    trigger: 'justify-center px-1 sm:px-3'
-    content: 'min-w-0'
-  unmountOnHide: false
-  items:
-    - label: Board
-      slot: board
-    - label: Server SQL
-      slot: server
-    - label: Browser SQL
-      slot: browser
-  ---
+  :::pglite-departure-tabs
   #board
   Everyone sees the same trains. Pin a destination and reload. Only this browser remembers your pin.
-
-  :pglite-departures
 
   #server
   A train leaves every two minutes. Postgres calculates the next departure for each line.
