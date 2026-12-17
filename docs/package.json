@@ -26,7 +26,6 @@
     "@takumi-rs/core": "^2.22.1",
     "@vueuse/core": "^15.1.0",
     "drizzle-orm": "catalog:",
-    "minimark": "^1.0.0",
     "nuxt": "catalog:",
     "nuxt-llms": "0.3.2",
     "nuxt-og-image": "^7.3.1",

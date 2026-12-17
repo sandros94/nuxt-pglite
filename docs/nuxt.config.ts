@@ -137,6 +137,7 @@ export default defineNuxtConfig({
     '/recipes': { redirect: '/recipes/migrations' },
     '/reference': { redirect: '/reference/config-files' },
     '/guide/migration': { redirect: '/guide/migration/from-v0.4' },
+    '/guide/migration/from-v0.4': { prerender: true },
     // Where pages used to live.
     '/guide/client': { redirect: { to: '/guide/app', statusCode: 301 } },
     '/guide/client/**': { redirect: { to: '/guide/app/**', statusCode: 301 } },
