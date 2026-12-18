@@ -8,8 +8,8 @@ catalog:
   '@nuxt/devtools': ^4.3.0
   "@electric-sql/pglite-pgvector": ^0.1.3
   "@types/pg": ^8.23.1
-  drizzle-kit: 1.0.0-rc.6
-  drizzle-orm: 1.0.0-rc.6
+  drizzle-kit: 1.0.0-rc.5-ab785fc
+  drizzle-orm: 1.0.0-rc.5-ab785fc
   nitro: ^3.0.261211-rc
   nitropack: 2.14.0
   nuxt: ^4.7.1

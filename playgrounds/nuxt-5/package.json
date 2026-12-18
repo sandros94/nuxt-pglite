@@ -13,18 +13,18 @@
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
-    "nuxt": "npm:nuxt-nightly@5.0.0-2612101902-c8b9067",
+    "nuxt": "npm:nuxt-nightly@5.0.0-2612151807-7970d1c",
     "nuxt-pglite": "workspace:*",
     "pg": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261208.1",
+    "@cloudflare/workers-types": "5.20261214.1",
     "@electric-sql/pglite": "catalog:",
     "@nuxt/test-utils": "4.5.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/pg": "catalog:",
     "vitest": "5.1.2",
-    "wrangler": "4.172.1"
+    "wrangler": "4.174.0"
   }
 }
