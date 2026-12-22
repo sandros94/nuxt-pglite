@@ -3,14 +3,15 @@ import defu from 'defu'
 
 import { setupApp } from './app'
 import { setupConfig, watchConfigFiles } from './config'
-import { setupDev } from './dev'
+import { resolveDockClient, setupDev } from './dev'
 import { setupServer } from './server'
+import { DEVTOOLS_DIR } from './runtime/devtools/disk'
 import type { ResolvedModuleOptions } from './options'
 import type { ModuleOptions } from './types'
 
 export type * from './types'
 
-const DEFAULTS: ResolvedModuleOptions = {
+const DEFAULTS = {
   app: {
     enabled: false,
     options: {},
@@ -24,7 +25,7 @@ const DEFAULTS: ResolvedModuleOptions = {
   },
   socket: false,
   devtools: true,
-}
+} satisfies ResolvedModuleOptions
 
 export default defineNuxtModule<ModuleOptions>({
   meta: {
@@ -55,15 +56,18 @@ export default defineNuxtModule<ModuleOptions>({
       }
     }
 
+    const dock = options.devtools ? await resolveDockClient(nuxt) : undefined
+    options.devtools = Boolean(dock)
+    if (dock) nuxt.options.ignore.push(`/${DEVTOOLS_DIR}`)
     const files = await setupConfig(userOptions, nuxt, resolver)
     const server = await setupServer(options, files, nuxt, resolver)
-    await setupApp(options, files, nuxt, resolver)
+    await setupApp(options, files, nuxt, resolver, server.tools)
 
     // Keep `setupDev` a static import: a dynamic one splits it into a shared chunk, from where `import.meta.url` no longer finds `runtime/`.
     if (nuxt.options.dev) {
       // The socket's instance lives in this process, where only a restart recreates it.
       watchConfigFiles(nuxt, files, { restartOnServerChange: server.socket !== undefined })
-      await setupDev(options, nuxt, resolver, server)
+      await setupDev(options, nuxt, resolver, server, dock)
     }
   },
 })

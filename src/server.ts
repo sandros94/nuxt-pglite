@@ -32,7 +32,11 @@ import { createPGliteSocketServer } from './runtime/socket/server'
 import { resolveSocketEnv } from './runtime/socket/env'
 import { createInstance } from './runtime/core/instance'
 import { toHostDataDir } from './runtime/core/data-dir'
-import { resetInstance } from './instance'
+import { clearDatabase, resetInstance } from './instance'
+import { createServerDatabase } from './runtime/devtools/server'
+import type { DatabaseHandler } from './runtime/devtools/commands'
+import { resolvePgDump } from './pg-dump'
+import type { PgDumpResolution } from './pg-dump'
 import { corePathForTypes, withoutExtension } from './utils/imports'
 import type { PGliteSocketServer } from './runtime/socket/server'
 import type { ResolvedModuleOptions } from './options'
@@ -42,13 +46,15 @@ const CONFIG_ID = '#pglite/server-config'
 
 export interface ServerSetup {
   socket?: RunningSocket
+  tools?: PgDumpResolution
+  maxTransferBytes?: number
   /** What the Nuxt process presents to the development endpoint in Nitro. Each `nuxt dev` start has its own. */
   devSecret?: string
 }
 
 /** Registers the server side and, in `nuxt dev`, starts the socket, which runs even with the server side disabled. */
 export async function setupServer(
-  { server: options, socket: socketOptions }: ResolvedModuleOptions,
+  { server: options, socket: socketOptions, devtools, maxTransferBytes }: ResolvedModuleOptions,
   { server: configPath }: ConfigFiles,
   nuxt: Nuxt,
   resolver: Resolver,
@@ -73,6 +79,17 @@ export async function setupServer(
     dataDir: '',
   })
 
+  if (
+    devtools &&
+    maxTransferBytes !== undefined &&
+    (!Number.isSafeInteger(maxTransferBytes) || maxTransferBytes < 0)
+  ) {
+    throw new RangeError(
+      'Set pglite.maxTransferBytes to a non-negative integer in bytes or omit it for no limit.',
+    )
+  }
+  const tools = nuxt.options.dev && devtools ? await resolvePgDump(nuxt.options.rootDir) : undefined
+  const dumpURL = tools && 'entry' in tools ? pathToFileURL(tools.entry).href : undefined
   const socket =
     nuxt.options.dev && socketOptions
       ? await startSocket(
@@ -81,18 +98,21 @@ export async function setupServer(
           instanceOptions,
           configPath,
           logger,
+          tools && { rootDir: nuxt.options.rootDir, dumpURL },
         )
       : undefined
 
   addServerTypes(configPath, resolver)
   if (!options.enabled) {
-    return { socket }
+    return { socket, tools, maxTransferBytes }
   }
 
   // A full file path, so any bundler resolves the generated import. Not the core index, which reaches the provider and its `import('@electric-sql/pglite')`.
   const corePath = await resolver.resolvePath('./runtime/core/config')
   const devSecret = nuxt.options.dev ? randomBytes(32).toString('hex') : undefined
 
+  const management =
+    tools && !socket ? await resolver.resolvePath('./runtime/devtools/server') : undefined
   addServerTemplate({
     filename: CONFIG_ID,
     getContents: () =>
@@ -101,7 +121,13 @@ export async function setupServer(
         configPath
           ? `import userConfig from ${JSON.stringify(configId(configPath, 'server'))}`
           : `const userConfig = undefined`,
-        `export const socketDataDir = ${JSON.stringify(socket?.dataDir)}`,
+        ...(management
+          ? [
+              `import { createServerDatabase } from ${JSON.stringify(management)}`,
+              `export const development = { createServerDatabase, rootDir: ${JSON.stringify(nuxt.options.rootDir)}, dumpURL: ${JSON.stringify(dumpURL)}, maxTransferBytes: ${JSON.stringify(maxTransferBytes)} }`,
+            ]
+          : ['export const development = undefined']),
+        `export const socketDataDir = ${JSON.stringify(socket?.config.dataDir)}`,
         `export const eager = ${String(options.eager)}`,
         `export const devSecret = ${JSON.stringify(devSecret)}`,
         `export default resolvePGliteConfig(userConfig, ${JSON.stringify({ options: instanceOptions, dev: nuxt.options.dev })})`,
@@ -114,7 +140,7 @@ export async function setupServer(
     nitro3: resolver.resolve('./runtime/server/plugins/nitro3/pglite'),
   })
 
-  return { socket, devSecret }
+  return { socket, devSecret, tools, maxTransferBytes }
 }
 
 // Declared even while disabled, so the module's own sources type-check.
@@ -129,6 +155,7 @@ function addServerTypes(configPath: string | undefined, resolver: Resolver) {
           `  export const socketDataDir: string | undefined`,
           `  export const eager: boolean`,
           `  export const devSecret: string | undefined`,
+          `  export const development: { createServerDatabase: typeof import('${corePathForTypes(resolver, './runtime/devtools/server')}').createServerDatabase; rootDir: string; dumpURL?: string; maxTransferBytes?: number } | undefined`,
           configPath
             ? `  const config: import('${corePathForTypes(resolver, './runtime/server/config')}').ResolvedPGliteServerConfigOf<typeof import('${withoutExtension(configPath)}').default>`
             : `  const config: import('${corePathForTypes(resolver, './runtime/core/config')}').ResolvedPGliteConfig`,
@@ -143,7 +170,7 @@ function addServerTypes(configPath: string | undefined, resolver: Resolver) {
 /** The built-in `socket` action that recreates the socket's database. */
 export const RESET_ACTION = { id: 'reset-database', label: 'Reset database' } as const
 
-const REFUSAL_HINT = `Restart \`nuxt dev\` once the cause is fixed, or run the "${RESET_ACTION.label}" action (Nuxt DevTools, PGlite tab) to recreate the database from scratch.`
+const REFUSAL_HINT = 'Choose a database in Nuxt DevTools, or fix the cause and restart `nuxt dev`.'
 
 export interface RunningSocket {
   server: PGliteSocketServer
@@ -153,6 +180,7 @@ export interface RunningSocket {
   env: Record<string, string>
   /** Why creating the instance or its `init` failed, until a successful reset. */
   readonly failure: Error | undefined
+  database?: DatabaseHandler
   /** Throws while there is no instance. */
   use(): PGlite
   /** Recreates the instance from an empty data directory behind the same URL, disconnecting clients. */
@@ -166,6 +194,7 @@ async function startSocket(
   instanceOptions: SerializablePGliteOptions,
   configPath: string | undefined,
   logger: ReturnType<typeof useLogger>,
+  management?: { rootDir: string; dumpURL?: string },
 ): Promise<RunningSocket> {
   const { env, provider, devtoolsActions: _actions, ...serverOptions } = socketOptions
 
@@ -192,16 +221,7 @@ async function startSocket(
 
   let db: PGlite | undefined
   let failure: Error | undefined
-  await createInstance(PGlite, config, context).then(
-    (created) => {
-      db = created
-    },
-    (error: unknown) => {
-      failure = asError(error)
-    },
-  )
-
-  const server = createPGliteSocketServer(db ?? null, {
+  const server = createPGliteSocketServer(null, {
     ...serverOptions,
     path:
       serverOptions.path && !isAbsolute(serverOptions.path)
@@ -209,6 +229,39 @@ async function startSocket(
         : serverOptions.path,
     logger: (...message: unknown[]) => logger.warn(message.map(String).join(' ')),
   })
+  async function activate(pg: PGlite) {
+    await server.serve(pg)
+    db = pg
+    failure = undefined
+  }
+  async function deactivate() {
+    await server.refuse(new Error('the database is being recreated'))
+    db = undefined
+  }
+  // The socket has never run the Nitro dispose hook. It disconnects clients before closing their instance.
+  const managed =
+    management && !config.fs && !config.pgDataProxyFs
+      ? createServerDatabase(
+          { ...config, dispose: undefined },
+          {
+            ...management,
+            engine: async () => PGlite,
+            runtimeConfig: () => context.runtimeConfig,
+            activate,
+            deactivate,
+          },
+        )
+      : undefined
+  const closeDatabase = () => (managed ? managed.provider.close() : db?.close())
+  try {
+    if (managed) await managed.provider.use()
+    else {
+      db = await createInstance(PGlite, config, context)
+      await server.serve(db)
+    }
+  } catch (error) {
+    failure = asError(error)
+  }
   let variables: Record<string, string>
   try {
     if (failure) {
@@ -221,7 +274,7 @@ async function startSocket(
     task.stop('PGlite socket could not start', 'failure')
     // The socket first: closing it waits for the message running on `db`.
     await server.close()
-    await db?.close()
+    await closeDatabase()
     throw error
   }
 
@@ -231,52 +284,73 @@ async function startSocket(
   const listening = `PGlite socket ${failure ? 'refusing clients' : 'listening'} at ${server.url}${names.length ? ` (${names.join(', ')})` : ''}`
   if (failure) {
     task.stop(`${listening}: the instance could not be created`, 'failure')
-    logger.error('PGlite could not be created; the socket refuses clients until a reset.', failure)
+    logger.error('PGlite could not start. The socket refuses clients until recovery.', failure)
   } else {
     task.stop(listening)
   }
 
-  // Resets run one at a time. Shutdown waits for the running one and refuses new ones, which would create an instance nothing closes.
-  let resetting: Promise<void> = Promise.resolve()
+  // Shutdown waits for the last operation, then stops the socket before closing its instance.
+  let pending: Promise<unknown> = Promise.resolve()
   let closed = false
-
-  async function reset() {
-    let released = false
-    let created: PGlite | undefined
-    try {
-      created = await resetInstance(PGlite, config, context, async () => {
-        released = true
-        await server.refuse(new Error('the database is being reset'))
-        const previous = db
-        db = undefined
-        await previous?.close()
-      })
-      db = created
-      await server.serve(created)
-    } catch (error) {
-      // A reset that fails before anything was released leaves the instance serving.
-      if (released) {
+  function exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    if (closed) return Promise.reject(new Error('The dev server is closing.'))
+    const run = pending.then(operation).catch(async (error: unknown) => {
+      if (!db) {
         failure = asError(error)
-        // Close an instance the socket could not serve, or it keeps holding the data directory.
-        db = undefined
-        await Promise.all([server.refuse(failure, { hint: REFUSAL_HINT }), created?.close()])
+        await server.refuse(failure, { hint: REFUSAL_HINT })
       }
       throw error
+    })
+    pending = run.catch(() => {})
+    return run
+  }
+
+  async function reset() {
+    if (managed)
+      return managed.provider.reset((path, release) =>
+        clearDatabase(path ?? config.dataDir, release),
+      )
+    const created = await resetInstance(PGlite, config, context, async () => {
+      const previous = db
+      await deactivate()
+      await previous?.close()
+    })
+    try {
+      await activate(created)
+    } catch (error) {
+      await created.close()
+      throw error
     }
-    failure = undefined
   }
 
   nuxt.hook('close', async () => {
     closed = true
-    await resetting.catch(() => {})
+    await pending
     await server.close()
-    await db?.close()
+    await closeDatabase()
   })
 
   return {
     server,
     config,
-    dataDir: config.dataDir,
+    get dataDir() {
+      return db?.dataDir ?? config.dataDir
+    },
+    database:
+      managed &&
+      ((command) =>
+        exclusive(async () => {
+          const result = await managed.run(command)
+          if (
+            !db &&
+            'error' in result &&
+            (command.type === 'switch' || command.type === 'replace')
+          ) {
+            failure = new Error(result.error)
+            await server.refuse(failure, { hint: REFUSAL_HINT })
+          }
+          return result
+        })),
     env: exported,
     get failure() {
       return failure
@@ -288,12 +362,7 @@ async function startSocket(
       return db
     },
     reset() {
-      if (closed) {
-        return Promise.reject(new Error('PGlite cannot be reset: the dev server is closing.'))
-      }
-      const run = resetting.catch(() => {}).then(reset)
-      resetting = run
-      return run
+      return exclusive(reset)
     },
   }
 }

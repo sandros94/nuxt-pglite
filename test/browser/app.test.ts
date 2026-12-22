@@ -126,6 +126,9 @@ test('leaves the development override out of what the browser loads', async ({ b
 
   expect(code).toContain('CREATE TABLE IF NOT EXISTS items')
   expect(code).not.toContain('Count the items')
+  expect(code).not.toContain('pg_dump.wasm')
+  expect(code).not.toContain('Choose a database in Nuxt DevTools')
+  expect(code).not.toContain('The PGlite worker failed to start.')
 })
 
 interface Script {

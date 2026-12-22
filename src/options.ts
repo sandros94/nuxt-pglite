@@ -6,4 +6,5 @@ export interface ResolvedModuleOptions {
   app: ModuleAppOptions
   socket: boolean | ModuleSocketOptions
   devtools: boolean
+  maxTransferBytes?: number
 }

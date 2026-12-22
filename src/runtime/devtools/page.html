@@ -113,12 +113,42 @@
       }
       .pane {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
         gap: 16px;
         align-items: start;
       }
       .pane.single {
         grid-template-columns: 1fr;
+      }
+      nav,
+      .databases .row {
+        flex-wrap: wrap;
+      }
+      .databases label {
+        display: grid;
+        gap: 4px;
+        margin-top: 12px;
+      }
+      .databases input,
+      .databases select {
+        min-width: 0;
+        width: 100%;
+        font: inherit;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 6px;
+        background: var(--panel);
+        color: var(--fg);
+      }
+      .databases .row {
+        gap: 8px;
+        overflow-wrap: anywhere;
+      }
+      .databases > .row {
+        margin-top: 10px;
+      }
+      .databases p {
+        overflow-wrap: anywhere;
       }
       .segmented {
         display: inline-flex;
@@ -427,8 +457,30 @@
         return {
           getState: () => rpc.call('get-state'),
           getNitroInstance: () => rpc.call('get-nitro-instance'),
-          runAction: (side, id) => rpc.call('run-action', side, id),
-          query: (sql) => rpc.call('query', sql),
+          runAction: (side, id, revision) => rpc.call('run-action', side, id, revision),
+          query: (sql, revision) => rpc.call('query', sql, revision),
+          database: async (route, { backup, ...command }) => {
+            if (backup) {
+              command.format = backup.format
+              command.size = backup.file.size
+            }
+            const result = await rpc.call('database', command)
+            if (!result.token) return result
+            const response = await fetch(route, {
+              method: 'PUT',
+              mode: 'same-origin',
+              redirect: 'error',
+              headers: { authorization: `Bearer ${result.token}` },
+              body: backup?.file,
+            })
+            if (response.status === 401)
+              throw new Error('Transfer authorization expired. Try again.')
+            if (response.headers.get('content-type')?.startsWith('application/json'))
+              return response.json()
+            if (!response.ok || response.headers.get('content-type') !== 'application/octet-stream')
+              throw new Error(`Transfer failed (HTTP ${response.status}). Check the dev server.`)
+            return { file: await response.blob() }
+          },
         }
       }
 
@@ -472,7 +524,8 @@
                   button.disabled = true
                   output.replaceChildren(h('p', { class: 'muted' }, 'Running…'))
                   const outcome = await attempt(() => run(action.id))
-                  output.replaceChildren(outcomeView(outcome))
+                  if (outcome) output.replaceChildren(outcomeView(outcome))
+                  else output.replaceChildren()
                   button.disabled = false
                 },
               },
@@ -737,8 +790,12 @@
         }
         rows.push(...instanceRows(info))
         target.actions = info.actions
-        target.run = (id) => rpc.runAction('server', id)
-        target.query = (sql) => rpc.query(sql)
+        target.database = (command) =>
+          rpc.database(state.transferRoute, { ...command, revision: target.revision })
+        target.memory = !info.dataDir || info.dataDir.startsWith('memory://')
+        target.socket = viaSocket
+        target.run = (id) => rpc.runAction('server', id, target.revision)
+        target.query = (sql) => rpc.query(sql, target.revision)
         target.note = viaSocket
           ? 'Runs against the instance the socket serves.'
           : 'Runs in Nitro, through usePGlite().'
@@ -775,6 +832,8 @@
         }
         rows.push(...instanceRows(info))
         target.actions = info.actions
+        target.database = (command) => live().database(command)
+        target.memory = !info.dataDir || info.dataDir.startsWith('memory://')
         target.run = (id) => live().run(id)
         target.query = (sql) => live().query(sql)
         target.note = 'Runs in the app, through usePGlite().'
@@ -796,11 +855,197 @@
               h(
                 'p',
                 { class: 'muted' },
-                'Restart nuxt dev once the cause is fixed, or run "Reset database" from the Tools tab to recreate the database from scratch.',
+                'Choose a database in Databases, or fix the cause and restart nuxt dev.',
               ),
             ),
           target.problem && h('p', { class: 'muted' }, target.problem),
         )
+      }
+
+      async function databaseCard(target, tools, rpc) {
+        if (!target.database) return
+        const title = `${target.label} databases`
+        const card = h('section', { 'class': 'databases', 'aria-label': title }, h('h2', {}, title))
+        const state = await attempt(() => target.database({ type: 'list' }))
+        if (state.error) {
+          card.append(h('p', { class: 'error' }, state.error))
+          return card
+        }
+        const { selected, branches } = state
+        target.revision = state.revision
+        const entries = [{ id: 'default', name: 'default' }, ...branches]
+        const active = entries.find((entry) => entry.id === selected)?.name
+        target.active = active
+        const current = active
+          ? `Active: ${active}`
+          : 'Choose a database to resume. No database will open automatically.'
+        target.rows.unshift([
+          'Database',
+          h('strong', { class: active ? 'ok' : 'error' }, active || 'Choose one in Databases'),
+        ])
+        target.note = `${current} ${target.note}`
+        const memoryApp = target.id === 'app' && selected === 'default' && target.memory
+        const warning = [
+          target.id === 'app' &&
+            'All tabs using this database will reload. Save unsaved work first.',
+          target.socket && 'Clients will disconnect. Open transactions will roll back.',
+          selected === 'default' &&
+            target.memory &&
+            'Unsaved data in memory will be lost. Fork it first to keep it.',
+        ]
+          .filter(Boolean)
+          .join(' ')
+        const message = h('p', { 'aria-live': 'polite', 'tabindex': '-1' })
+        const name = h('input', {
+          maxlength: 100,
+          autocomplete: 'off',
+          placeholder: 'feature/search',
+        })
+        const format = h(
+          'select',
+          {},
+          h('option', { value: 'snapshot' }, 'PGlite snapshot'),
+          h('option', { value: 'sql' }, 'Plain SQL'),
+        )
+        const file = h('input', { type: 'file', accept: '.sql,.gz,.tar,.tgz' })
+        const action = (label, run, disabled = false) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              disabled,
+              async onclick() {
+                const buttons = [...card.querySelectorAll('button:enabled')]
+                for (const button of buttons) button.disabled = true
+                message.className = 'muted'
+                message.textContent = 'Working…'
+                try {
+                  const command = run()
+                  if (!command) {
+                    message.textContent = ''
+                    return
+                  }
+                  if (target.id === 'app' && ['remove', 'replace'].includes(command.type)) {
+                    message.textContent =
+                      'Working… If this takes a while, close other connections to this database.'
+                  }
+                  const result = await target.database(command)
+                  if (result.error) throw new Error(result.error)
+                  if (result.file) {
+                    const href = URL.createObjectURL(result.file)
+                    const extension = command.format === 'sql' ? 'sql' : 'tar.gz'
+                    h('a', { href, download: `pglite-${target.id}.${extension}` }).click()
+                    setTimeout(() => URL.revokeObjectURL(href), 60000)
+                    message.textContent = 'Download started.'
+                    return
+                  }
+                  await refresh(rpc)
+                  const current = document.getElementById(`database-${target.id}`)
+                  if (result.warning)
+                    current?.append(h('span', { class: 'error' }, ` ${result.warning}`))
+                  current?.focus()
+                } catch (error) {
+                  message.className = 'error'
+                  message.textContent = errorMessage(error)
+                  message.focus()
+                } finally {
+                  for (const button of buttons) button.disabled = false
+                }
+              },
+            },
+            label,
+          )
+        function restore(replace) {
+          if (!file.files.length) throw new Error('Choose a backup file.')
+          if (!replace && !name.value) throw new Error('Enter a name for the new database.')
+          const backup = { format: format.value, file: file.files[0] }
+          if (!replace) return { type: 'restore', name: name.value, backup }
+          if (
+            confirm(
+              `Replace ${active} with ${backup.file.name}? This deletes the previous data after restoration. ${warning}`,
+            )
+          )
+            return { type: 'replace', id: selected, backup }
+        }
+        card.append(
+          ...[
+            h(
+              'p',
+              { id: `database-${target.id}`, tabindex: '-1', class: active ? 'ok' : 'error' },
+              h('strong', {}, current),
+            ),
+            h(
+              'ul',
+              {},
+              entries.map(({ id, name: label }) =>
+                h(
+                  'li',
+                  { class: 'row' },
+                  h('span', { class: 'grow' }, label ?? `Unnamed copy ${id}`),
+                  id === selected && !target.refusal
+                    ? h('span', { class: 'badge on' }, 'Active')
+                    : label
+                      ? action(
+                          'Switch',
+                          () => confirm(`Switch to ${label}? ${warning}`) && { type: 'switch', id },
+                        )
+                      : action('Recover name', () => ({ type: 'recover', id, name: name.value })),
+                  selected && id !== 'default' && id !== selected && label
+                    ? action(
+                        'Delete',
+                        () => confirm(`Permanently delete ${label}?`) && { type: 'remove', id },
+                      )
+                    : undefined,
+                ),
+              ),
+            ),
+            message,
+            h('label', {}, 'New database name', name),
+            h(
+              'div',
+              { class: 'row' },
+              action('Fork active', () => ({ type: 'fork', name: name.value }), !active),
+            ),
+            h('h3', {}, 'Back up'),
+            h(
+              'p',
+              { class: 'muted' },
+              'Large backups and restores can use more memory than the size of the file.',
+            ),
+            h(
+              'div',
+              { class: 'row' },
+              action('Download snapshot', () => ({ type: 'backup', format: 'snapshot' }), !active),
+              action(
+                'Download SQL',
+                () => ({ type: 'backup', format: 'sql' }),
+                !active || Boolean(tools),
+              ),
+            ),
+            tools && h('p', { class: 'muted' }, tools.error),
+            h('h3', {}, 'Restore'),
+            h(
+              'p',
+              { class: 'muted' },
+              'Use trusted files only. Snapshots need the same Postgres major version. For SQL files with psql commands, use psql through the development socket.',
+            ),
+            h('label', {}, 'Backup format', format),
+            h('label', {}, 'Backup file', file),
+            h(
+              'div',
+              { class: 'row' },
+              action('Restore as new', () => restore(false)),
+              action('Replace active', () => restore(true), !active || memoryApp),
+            ),
+            memoryApp &&
+              h(
+                'p',
+                { class: 'muted' },
+                'Reloading the app clears its in-memory database. Restore as new, then switch to the saved copy.',
+              ),
+          ].filter(Boolean),
+        )
+        return card
       }
 
       function actionsCard(title, note, actions, run) {
@@ -842,12 +1087,24 @@
         }
         const server = await serverTarget(rpc, state, view)
         const app = await appTarget(state)
+        const databases = await Promise.all(
+          [server, app].map((target) => databaseCard(target, state.tools, rpc)),
+        )
 
         tabbed([
           {
             id: 'overview',
             label: 'Overview',
             element: h('div', { class: 'pane' }, infoCard(server), infoCard(app)),
+          },
+          {
+            id: 'databases',
+            label: 'Databases',
+            element: h(
+              'div',
+              { class: 'pane' },
+              databases.some(Boolean) ? databases : h('p', {}, 'No database is available.'),
+            ),
           },
           {
             id: 'sql',
@@ -862,23 +1119,38 @@
               { class: 'pane' },
               actionsCard(
                 'Server actions',
-                'From pglite.config.ts in the server directory, run against the server instance.',
+                server.note || 'Runs against the server instance.',
                 server.actions,
                 server.run,
               ),
               actionsCard(
                 'App actions',
-                'From pglite.config.ts in the app directory, run in the app against its instance.',
+                app.note || 'Runs in the app against its instance.',
                 app.actions,
                 app.run,
               ),
               actionsCard(
                 'Socket actions',
                 state.socket
-                  ? 'From nuxt.config.ts, run in the dev process next to the socket; they reach the database through its URL, as any Postgres client would.'
+                  ? server.note
                   : 'The development socket is not running: enable pglite.socket for actions next to it.',
                 state.socket?.actions ?? [],
-                (id) => rpc.runAction('socket', id),
+                async (id) => {
+                  const reset = id === 'reset-database'
+                  if (
+                    reset &&
+                    !confirm(
+                      `Reset ${server.active || 'the socket database'}? This deletes its data and disconnects clients.`,
+                    )
+                  )
+                    return
+                  const result = await rpc.runAction('socket', id, server.revision)
+                  if (reset && result.ok) {
+                    await refresh(rpc)
+                    status.prepend(h('span', { class: 'ok' }, 'Database reset. '))
+                  }
+                  return result
+                },
               ),
             ),
           },

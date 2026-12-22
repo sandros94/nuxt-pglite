@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { relative } from 'pathe'
 import { convertPathToPattern } from 'tinyglobby'
 import { addImports, addPlugin, addTemplate, addTypeTemplate, useLogger } from '@nuxt/kit'
@@ -7,6 +8,7 @@ import type { Nuxt } from '@nuxt/schema'
 import { configId } from './config'
 import type { ConfigFiles } from './config'
 import type { ResolvedModuleOptions } from './options'
+import type { PgDumpResolution } from './pg-dump'
 import { corePathForTypes, withoutExtension } from './utils/imports'
 
 const CONFIG_ID = '#pglite/app-config'
@@ -18,6 +20,7 @@ export async function setupApp(
   { app: configPath }: ConfigFiles,
   nuxt: Nuxt,
   resolver: Resolver,
+  tools?: PgDumpResolution,
 ): Promise<void> {
   if (configPath && !options.enabled) {
     useLogger('nuxt-pglite').warn(
@@ -34,6 +37,7 @@ export async function setupApp(
         [
           // No import statements: inside an ambient module declaration they may not name a path, but `import()` types may.
           `declare module '${CONFIG_ID}' {`,
+          `  export const browserTools: { project: string; worker: boolean; loadDump?: import('${corePathForTypes(resolver, './runtime/devtools/commands')}').LoadDump } | undefined`,
           configPath && options.enabled
             ? `  const config: import('${configModule}').ResolvedPGliteAppConfigOf<typeof import('${withoutExtension(configPath)}').default>`
             : `  const config: import('${configModule}').ResolvedPGliteAppConfig`,
@@ -44,7 +48,7 @@ export async function setupApp(
           `  export default config`,
           `}`,
           `declare module '${INSTANCE_ID}' {`,
-          `  export function createInstance(): Promise<import('${configModule}').PGliteAppInstanceFor<typeof import('${CONFIG_ID}').default>>`,
+          `  export function createInstance(dataDir?: string, loadDataDir?: Blob): Promise<import('${configModule}').PGliteAppInstanceFor<typeof import('${CONFIG_ID}').default>>`,
           `}`,
           // Types the instance as a `PGlite` in the tab, in the app's hooks too.
           ...(options.worker
@@ -74,6 +78,8 @@ export async function setupApp(
   nuxt.options.vite.optimizeDeps ||= { include: [], exclude: [] }
   nuxt.options.vite.optimizeDeps.exclude ||= []
   nuxt.options.vite.optimizeDeps.exclude.push('@electric-sql/pglite')
+  if (tools && 'entry' in tools)
+    nuxt.options.vite.optimizeDeps.exclude.push('@electric-sql/pglite-tools')
   nuxt.options.vite.worker ||= {}
   nuxt.options.vite.worker.format = 'es'
 
@@ -86,6 +92,11 @@ export async function setupApp(
   // A full file path: whichever bundler builds a generated module resolves its imports, and not every bundler resolves a bare directory.
   const corePath = await resolver.resolvePath('./runtime/core/config')
   const { dev } = nuxt.options
+  const project = createHash('sha256').update(nuxt.options.rootDir).digest('hex')
+  const loadDump =
+    tools && 'entry' in tools
+      ? `async () => (await import('@electric-sql/pglite-tools/pg_dump')).pgDump`
+      : 'undefined'
 
   // Extensions cannot be posted to the worker, so the worker loads its own part of the config.
   const template = addTemplate({
@@ -97,7 +108,11 @@ export async function setupApp(
         configPath
           ? `import userConfig from ${JSON.stringify(configId(configPath, 'app'))}`
           : `const userConfig = undefined`,
-        `export default resolvePGliteConfig(userConfig, ${JSON.stringify({ options: options.options, dev })})`,
+        `const config = resolvePGliteConfig(userConfig, ${JSON.stringify({ options: options.options, dev })})`,
+        tools && dev
+          ? `export const browserTools = config.fs || config.pgDataProxyFs ? undefined : { project: ${JSON.stringify(project)}, worker: ${String(options.worker)}, loadDump: ${loadDump} }`
+          : 'export const browserTools = undefined',
+        'export default config',
       ].join('\n'),
   })
   const workerTemplate = addTemplate({

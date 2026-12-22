@@ -1,7 +1,7 @@
 import { expect, test } from '@nuxt/test-utils/playwright'
 
 import { DEVTOOLS_TOKEN } from '../../playwright.config'
-import { openDock, presentToken } from './devtools'
+import { exerciseDatabases, openDock, presentToken } from './devtools'
 
 interface Fixture {
   /** A query whose answer only the fixture's server instance gives. */
@@ -78,6 +78,12 @@ test('reaches the server instance in Nitro from the DevTools dock', async ({ pag
   await expect(dock.getByRole('cell')).toHaveText(cells)
 })
 
+test('manages independent databases in Nitro', async ({ page, goto }) => {
+  await page.addInitScript(presentToken, DEVTOOLS_TOKEN)
+  await goto('/', { waitUntil: 'hydration' })
+  await exerciseDatabases(page, await openDock(page))
+})
+
 test('runs nothing for a browser DevTools has not authorized', async ({ page, goto }, {
   project,
 }) => {
@@ -93,6 +99,7 @@ test('runs nothing for a browser DevTools has not authorized', async ({ page, go
       const { rpc } = window.__DEVFRAME_HUB_CLIENT_CONTEXT__!
 
       const calls = await Promise.allSettled([
+        rpc.call('nuxt-pglite:database', { type: 'backup', format: 'snapshot' }),
         rpc.call('nuxt-pglite:query', sql),
         rpc.call('nuxt-pglite:run-action', 'server', id),
       ])
@@ -101,6 +108,7 @@ test('runs nothing for a browser DevTools has not authorized', async ({ page, go
     ["INSERT INTO greetings VALUES ('planted')", 'seed'],
   )
   expect(refusals).toEqual([
+    expect.stringContaining('Not authorized'),
     expect.stringContaining('Not authorized'),
     expect.stringContaining('Not authorized'),
   ])

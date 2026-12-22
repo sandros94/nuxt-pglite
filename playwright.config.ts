@@ -45,6 +45,17 @@ export default defineConfig<ConfigOptions>({
       after: 'devtools-nitro3',
       nuxtConfig: { pglite: { socket: true } },
     }),
+    devtools('devtools-app', 'devtools-app.test.ts', './test/fixtures/app', {
+      after: 'devtools-socket',
+    }),
+    devtools('devtools-main', 'devtools-app.test.ts', './test/fixtures/app', {
+      after: 'devtools-app',
+      nuxtConfig: { pglite: { app: { worker: false } } },
+    }),
+    devtools('devtools-memory', 'devtools-memory.test.ts', './test/fixtures/app', {
+      after: 'devtools-main',
+      nuxtConfig: { pglite: { app: { worker: false, options: { dataDir: 'memory://' } } } },
+    }),
   ],
 })
 

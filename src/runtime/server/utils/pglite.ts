@@ -3,7 +3,8 @@ import { useRuntimeConfig } from 'nuxt/server'
 import { createPGliteProvider } from '../../core/provider'
 import type { PGliteInitScope, PGliteProvider } from '../../core/holder'
 import type { PGliteServerInstanceFor } from '../config'
-import config, { socketDataDir } from '#pglite/server-config'
+import type { DatabaseHandler } from '../../devtools/commands'
+import config, { development, socketDataDir } from '#pglite/server-config'
 
 /**
  * The type of the server instance, as `usePGlite()` returns it: a `PGlite` with the namespaces of the `extensions` in the server's `pglite.config.ts`.
@@ -34,7 +35,18 @@ function createProvider(): PGliteProvider<PGliteServerInstance> {
     )
   }
 
-  return createPGliteProvider(resolved, { initScope, runtimeConfig: () => useRuntimeConfig() })
+  const hooks = { initScope, runtimeConfig: () => useRuntimeConfig() }
+  if (development && !resolved.fs && !resolved.pgDataProxyFs) {
+    const managed = development.createServerDatabase(resolved, {
+      ...hooks,
+      rootDir: development.rootDir,
+      dumpURL: development.dumpURL,
+      engine: async () => (await import('@electric-sql/pglite')).PGlite,
+    })
+    database = managed.run
+    return managed.provider
+  }
+  return createPGliteProvider(resolved, hooks)
 }
 
 // `node:async_hooks` is optional: runtimes without it skip only this check.
@@ -53,6 +65,13 @@ const initScope: PGliteInitScope = {
 }
 
 let provider: PGliteProvider<PGliteServerInstance> | undefined
+let database: DatabaseHandler | undefined
+
+/** Resolves the same owner as usePGlite without opening its selected database. */
+export function serverDatabase() {
+  provider ??= createProvider()
+  return database
+}
 
 /**
  * The provider behind `usePGlite()` on the server. Nitro closes it on shutdown. Use `instance` to check for an open instance without creating one, and `close()` to close it early.

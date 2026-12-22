@@ -88,6 +88,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",
+    "@electric-sql/pglite-tools": "0.5.3",
     "@nuxt/devtools": "catalog:",
     "@nuxt/module-builder": "1.0.4",
     "@nuxt/schema": "4.7.1",
@@ -116,10 +117,14 @@
     "vue-tsc": "3.4.1"
   },
   "peerDependencies": {
-    "@electric-sql/pglite": "^0.5.13 || ^0.6.0"
+    "@electric-sql/pglite": "^0.5.13 || ^0.6.0",
+    "@electric-sql/pglite-tools": "^0.4.13 || ^0.5.0"
   },
   "peerDependenciesMeta": {
     "@electric-sql/pglite": {
+      "optional": true
+    },
+    "@electric-sql/pglite-tools": {
       "optional": true
     }
   },

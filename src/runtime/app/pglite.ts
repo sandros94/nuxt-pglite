@@ -3,7 +3,8 @@ import { createError, useRuntimeConfig } from '#imports'
 import { createInstanceProvider } from '../core/holder'
 import type { PGliteProvider } from '../core/holder'
 import type { PGliteAppInstanceFor } from './config'
-import config from '#pglite/app-config'
+import config, { browserTools } from '#pglite/app-config'
+import type { createBrowserDatabase } from './database'
 import { createInstance } from '#pglite/app-instance'
 
 /**
@@ -31,6 +32,22 @@ function createProvider(): PGliteProvider<PGliteAppInstance> {
 }
 
 let provider: PGliteProvider<PGliteAppInstance> | undefined
+let management: ReturnType<typeof createBrowserDatabase> | undefined
+
+export function browserDatabase() {
+  if (!import.meta.dev || !browserTools) throw new Error('Browser database management is disabled.')
+  management ??= import('./database')
+    .then(async ({ createBrowserDatabase }) => {
+      const db = await createBrowserDatabase()
+      provider = db.provider
+      return db
+    })
+    .catch((error: unknown) => {
+      management = undefined
+      throw error
+    })
+  return management
+}
 
 /**
  * The provider behind `usePGlite()` in the browser. `use()` creates the instance on the first call. Use `instance` to check for an open instance without creating one, and `close()` to close it.
@@ -45,11 +62,17 @@ let provider: PGliteProvider<PGliteAppInstance> | undefined
  * ```
  */
 export const pglite: PGliteProvider<PGliteAppInstance> = {
-  use: () => (provider ??= createProvider()).use(),
+  use: () =>
+    import.meta.dev && browserTools
+      ? browserDatabase().then((db) => db.provider.use())
+      : (provider ??= createProvider()).use(),
   get instance() {
     return provider?.instance
   },
-  close: () => provider?.close() ?? Promise.resolve(),
+  close: () =>
+    management
+      ? management.then((db) => db.provider.close())
+      : (provider?.close() ?? Promise.resolve()),
 }
 
 /**

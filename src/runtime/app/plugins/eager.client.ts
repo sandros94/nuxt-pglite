@@ -7,6 +7,10 @@ export default defineNuxtPlugin({
   parallel: true,
   env: { islands: false },
   setup() {
-    void pglite.use()
+    const opening = pglite.use()
+    if (import.meta.dev)
+      void opening.catch((error: unknown) =>
+        console.error('[nuxt-pglite] Cannot open database.', error),
+      )
   },
 })

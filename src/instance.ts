@@ -14,12 +14,19 @@ export async function resetInstance(
   context: PGliteHookContext,
   release: () => Promise<void>,
 ): Promise<PGlite> {
-  const dataDir = await removableDataDir(config.dataDir)
+  await clearDatabase(config.dataDir, release)
+  return createInstance(PGlite, config, context)
+}
+
+export async function clearDatabase(
+  path: string | undefined,
+  release: () => Promise<void>,
+): Promise<void> {
+  const dataDir = await removableDataDir(path)
   await release()
   if (dataDir) {
     await rm(dataDir, { recursive: true, force: true })
   }
-  return createInstance(PGlite, config, context)
 }
 
 /** Throws for a directory that does not look like PGlite's, so a mistyped `dataDir` never deletes unrelated files. */

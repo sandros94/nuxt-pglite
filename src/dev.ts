@@ -11,7 +11,7 @@ import {
   useTerminal,
 } from '@nuxt/kit'
 import type { Resolver } from '@nuxt/kit'
-import type { Nuxt } from '@nuxt/schema'
+import type { Nuxt, RequestEvent } from '@nuxt/schema'
 import { normalize } from 'pathe'
 
 import {
@@ -28,6 +28,7 @@ import type {
   PGliteQueryOutcome,
 } from './runtime/core/actions'
 import { RESET_ACTION } from './server'
+import { createDatabaseEndpoint } from './runtime/devtools/transfer'
 import type { RunningSocket, ServerSetup } from './server'
 import type { ResolvedModuleOptions } from './options'
 import type { ModuleSocketOptions, PGliteSocketAction, PGliteSocketActionContext } from './types'
@@ -61,12 +62,20 @@ export interface DevtoolsState {
   }
 }
 
+/** Only enable saved selections when this app can also offer the recovery controls. */
+export async function resolveDockClient(nuxt: Nuxt) {
+  return nuxt.options.dev && isDevtoolsEnabled(nuxt)
+    ? resolveKitClient(nuxt.options.modulesDir)
+    : undefined
+}
+
 /** Sets up the action runner, the terminal picker and the DevTools dock. Call in `nuxt dev` only. */
 export async function setupDev(
   options: ResolvedModuleOptions,
   nuxt: Nuxt,
   resolver: Resolver,
   server: ServerSetup,
+  kitClientPath: string | undefined,
 ) {
   const { socket, devSecret } = server
   const target: ServerTarget | undefined = socket
@@ -77,7 +86,8 @@ export async function setupDev(
   const route = nuxt.options.app.baseURL.replace(/\/+$/, '') + SERVER_ROUTE
 
   const socketActions = collectSocketActions(socket, options.socket)
-  const runner = createRunner({ nuxt, socket, target, route, devSecret, socketActions })
+  const database = createDatabaseEndpoint(server.maxTransferBytes)
+  const runner = createRunner({ nuxt, socket, target, route, devSecret, socketActions, database })
 
   nuxt.hook('modules:done', async () => {
     if (socket) {
@@ -102,13 +112,15 @@ export async function setupDev(
     })
   }
 
-  if (!options.devtools || !isDevtoolsEnabled(nuxt)) {
+  if (!kitClientPath) {
     return
   }
 
-  const kitClientPath = await resolveKitClient(nuxt.options.modulesDir)
-  if (!kitClientPath) {
-    return
+  if (socket?.database) {
+    addDevServerHandler({
+      route: SERVER_ROUTE,
+      handler: { nuxt: ({ req }: RequestEvent) => database.transfer(req) },
+    })
   }
 
   // The page is not part of the app's bundle, so Vite serves it the client from that path.
@@ -144,7 +156,11 @@ export async function setupDev(
     rpc.register({
       name: 'get-state',
       type: 'query',
-      handler: () => devtoolsState({ options, target, socket, socketActions }),
+      handler: () => ({
+        ...devtoolsState({ options, target, socket, socketActions }),
+        tools: server.tools && 'error' in server.tools ? server.tools : undefined,
+        transferRoute: route,
+      }),
     })
     // Describes the server instance that lives in Nitro. Rejects when Nitro does not answer.
     rpc.register({
@@ -155,18 +171,31 @@ export async function setupDev(
     rpc.register({
       name: 'run-action',
       type: 'action',
-      handler: async (side: 'server' | 'socket', id: string): Promise<PGliteActionOutcome> => {
+      handler: async (
+        side: 'server' | 'socket',
+        id: string,
+        revision?: string,
+      ): Promise<PGliteActionOutcome> => {
         const actions = await runner.list()
         const action = actions.find((candidate) => candidate.side === side && candidate.id === id)
         return action
-          ? runner.run(action)
+          ? runner.run(action, revision)
           : { ok: false, error: `No ${side} action with the id "${id}" here.` }
       },
     })
     rpc.register({
       name: 'query',
       type: 'action',
-      handler: (query: string) => runner.query(query),
+      handler: (query: string, revision?: string) => runner.query(query, revision),
+    })
+
+    rpc.register({
+      name: 'database',
+      type: 'action',
+      handler: (input: unknown) =>
+        target === 'nitro'
+          ? runner.nitroDatabase(input)
+          : database.command(socket?.database, input),
     })
 
     devtools.docks.register({
@@ -265,10 +294,19 @@ interface RunnerOptions {
   route: string
   devSecret: string | undefined
   socketActions: PGliteSocketAction[]
+  database: ReturnType<typeof createDatabaseEndpoint>
 }
 
 /** Runs SQL and actions in this process, or over HTTP when the server instance lives in Nitro. */
-function createRunner({ nuxt, socket, target, route, devSecret, socketActions }: RunnerOptions) {
+function createRunner({
+  nuxt,
+  socket,
+  target,
+  route,
+  devSecret,
+  socketActions,
+  database,
+}: RunnerOptions) {
   const logger = useLogger('nuxt-pglite')
   const terminal = useTerminal()
 
@@ -283,7 +321,12 @@ function createRunner({ nuxt, socket, target, route, devSecret, socketActions }:
     terminals = devtools.terminals
   }, nuxt)
 
-  async function nitro<T>(body?: object): Promise<T> {
+  async function nitro<T>(
+    body?:
+      | { action: string; revision?: string }
+      | { query: string; revision?: string }
+      | { database: unknown },
+  ): Promise<T> {
     if (!origin) {
       throw new Error('The dev server is not listening yet.')
     }
@@ -301,7 +344,10 @@ function createRunner({ nuxt, socket, target, route, devSecret, socketActions }:
 
   const describeNitro = () => nitro<PGliteInstanceInfo>()
 
-  async function execute({ side, id }: PGliteActionInfo): Promise<PGliteActionOutcome> {
+  async function execute(
+    { side, id }: PGliteActionInfo,
+    revision?: string,
+  ): Promise<PGliteActionOutcome> {
     if (side === 'socket') {
       return socket
         ? runAction(socketActions, 'socket', id, (): PGliteSocketActionContext => ({
@@ -318,7 +364,7 @@ function createRunner({ nuxt, socket, target, route, devSecret, socketActions }:
       return runAction(socket.config.devtoolsActions, 'server', id, () => ({ pg: socket.use() }))
     }
     if (target === 'nitro') {
-      return nitro<PGliteActionOutcome>({ action: id }).catch((error: unknown) => ({
+      return nitro<PGliteActionOutcome>({ action: id, revision }).catch((error: unknown) => ({
         ok: false,
         error: errorMessage(error),
       }))
@@ -326,9 +372,12 @@ function createRunner({ nuxt, socket, target, route, devSecret, socketActions }:
     return { ok: false, error: 'The server side is disabled.' }
   }
 
-  async function run(action: PGliteActionInfo): Promise<PGliteActionOutcome> {
+  async function run(action: PGliteActionInfo, revision?: string): Promise<PGliteActionOutcome> {
     const task = terminal.startTask(`Running ${action.label}…`)
-    const outcome = await execute(action)
+    const reset = action.side === 'socket' && action.id === RESET_ACTION.id
+    const outcome = socket?.database
+      ? await database.selected(revision, () => execute(action), reset ? 'reset' : undefined)
+      : await execute(action, revision)
     if (outcome.ok) {
       task.stop(`${action.label}: ${summarize(outcome.result)}`)
     } else {
@@ -358,13 +407,15 @@ function createRunner({ nuxt, socket, target, route, devSecret, socketActions }:
     run,
     list,
     describeNitro,
+    nitroDatabase: (input: unknown) => nitro({ database: input }),
 
-    query(query: string): Promise<PGliteQueryOutcome> {
+    query(query: string, revision?: string): Promise<PGliteQueryOutcome> {
       if (socket) {
-        return runQuery(() => socket.use(), query)
+        const executeQuery = () => runQuery(() => socket.use(), query)
+        return socket.database ? database.selected(revision, executeQuery) : executeQuery()
       }
       if (target === 'nitro') {
-        return nitro<PGliteQueryOutcome>({ query }).catch((error: unknown) => ({
+        return nitro<PGliteQueryOutcome>({ query, revision }).catch((error: unknown) => ({
           ok: false,
           error: errorMessage(error),
         }))
@@ -378,6 +429,11 @@ function createRunner({ nuxt, socket, target, route, devSecret, socketActions }:
         terminal.notify({ message: 'There are no PGlite actions to run.' })
         return
       }
+      const selection =
+        target === 'nitro'
+          ? await nitro<{ revision?: string }>({ database: { type: 'list' } })
+          : await database.command(socket?.database, { type: 'list' })
+      const revision = 'revision' in selection ? selection.revision : undefined
       const picked: unknown = await terminal.prompt('Run a PGlite action', {
         type: 'select',
         cancel: 'null',
@@ -389,7 +445,7 @@ function createRunner({ nuxt, socket, target, route, devSecret, socketActions }:
       })
       const action = typeof picked === 'string' ? actions[Number(picked)] : undefined
       if (action) {
-        await run(action)
+        await run(action, revision)
       }
     },
   }

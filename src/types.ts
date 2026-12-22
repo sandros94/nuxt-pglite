@@ -259,6 +259,8 @@ export interface ModuleOptions {
    * @default true
    */
   devtools?: boolean
+  /** Maximum backup file size in bytes for DevTools uploads and downloads on the server. Omit for no module limit. */
+  maxTransferBytes?: number
 }
 
 /** Hooks `nuxt-pglite` calls during `nuxt dev`. */

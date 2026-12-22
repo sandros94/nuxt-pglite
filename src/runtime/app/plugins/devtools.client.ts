@@ -6,12 +6,14 @@ import type {
   PGliteInstanceInfo,
   PGliteQueryOutcome,
 } from '../../core/actions'
-import { pglite } from '../pglite'
+import type { DatabaseHandler } from '../../devtools/commands'
+import { browserDatabase, pglite } from '../pglite'
 import config from '#pglite/app-config'
 
 /** What the DevTools page calls on the app, which DevTools hands it as `__NUXT_DEVTOOLS_HOST__.nuxt`. */
 export interface PGliteDevtoolsBridge {
   describe: () => Promise<PGliteInstanceInfo>
+  database: DatabaseHandler
   run: (id: string) => Promise<PGliteActionOutcome>
   query: (sql: string) => Promise<PGliteQueryOutcome>
 }
@@ -33,6 +35,7 @@ export default defineNuxtPlugin({
       run: (id) =>
         runAction(config.devtoolsActions, 'app', id, async () => ({ pg: await pglite.use() })),
       query: (sql) => runQuery(() => pglite.use(), sql),
+      database: async (command) => (await browserDatabase()).run(command),
     }
     Object.defineProperty(nuxtApp, BRIDGE, { value: bridge })
   },
