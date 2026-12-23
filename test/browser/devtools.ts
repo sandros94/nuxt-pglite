@@ -19,28 +19,20 @@ export function presentToken(token: string) {
 /** Opens the PGlite dock from the app's page, as its entry in the DevTools panel does. */
 export async function openDock(page: Page) {
   const frame = page.locator('iframe[src$="/__nuxt-pglite"]')
-  const select = () =>
-    page.evaluate(async () => {
+
+  // Nuxt selects its own page when it registers its tabs. Wait for that selection before opening PGlite.
+  await expect(async () => {
+    const ready = await page.evaluate(async () => {
       // oxlint-disable-next-line no-underscore-dangle -- where DevTools keeps the docks of the app's page
       const docks = window.__DEVFRAME_HUB_CLIENT_CONTEXT__?.docks
-      if (!docks?.entries.some((entry) => entry.id === 'nuxt-pglite')) {
-        throw new Error('DevTools does not list the PGlite dock yet.')
-      }
-      await docks.switchEntry('nuxt-pglite')
+      if (!docks?.entries.some((entry) => entry.id === 'nuxt-pglite')) return false
+
+      const registered = docks.entries.some((entry) => entry.id.startsWith('nuxt:devtools:'))
+      await docks.switchEntry(registered ? 'nuxt-pglite' : 'nuxt:devtools')
+      return registered
     })
-
-  // The DevTools panel selects its own page once it has loaded it, over a dock of its group selected before. That page loads with the panel, which the first selection opens.
-  await expect(select).toPass()
-  await expect
-    .poll(() => page.frames().some((child) => child.url().includes('/__nuxt_devtools__/client/#/')))
-    .toBe(true)
-
-  // Vite reloads the app while the dev server still writes its types, which starts that over.
-  await expect(async () => {
-    await select()
-    await expect(frame).toHaveCSS('opacity', '1', { timeout: 500 })
-    await page.waitForTimeout(250)
-    await expect(frame).toHaveCSS('opacity', '1', { timeout: 1 })
+    expect(ready).toBe(true)
+    await expect(frame).toHaveCSS('opacity', '1')
   }).toPass()
 
   return frame.contentFrame()
