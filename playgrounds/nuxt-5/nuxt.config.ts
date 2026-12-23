@@ -16,6 +16,8 @@ export default defineNuxtConfig({
   },
 
   typescript: {
+    // The stub includes both server plugins. The Nitro 2 fixture checks its own plugin.
+    serverTsConfig: { exclude: ['../../../dist/runtime/server/plugins/nitro2'] },
     // Nuxt 5 checks `nuxt.config.ts` under `nodenext`, and the stubbed module's declarations re-export sources with extensionless relative imports. Remove once the playground uses a built module.
     nodeTsConfig: {
       compilerOptions: { module: 'preserve', moduleResolution: 'bundler' },

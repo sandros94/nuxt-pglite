@@ -12,7 +12,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
-    "@electric-sql/pglite": "catalog:",
+    "@electric-sql/pglite": "0.6.3",
     "@iconify-json/lucide": "^1.2.165",
     "@iconify-json/simple-icons": "^1.2.106",
     "@iconify-json/vscode-icons": "^1.2.105",
@@ -37,6 +37,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite-tools": "0.5.3",
     "@nuxt/devtools": "catalog:",
     "@types/pg": "catalog:",
     "drizzle-kit": "catalog:",

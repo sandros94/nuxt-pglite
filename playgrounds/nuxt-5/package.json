@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
-    "nuxt": "npm:nuxt-nightly@5.0.0-2612101902-c8b9067",
+    "nitro": "catalog:",
+    "nuxt": "5.0.0-alpha.0",
     "nuxt-pglite": "workspace:*",
     "pg": "catalog:",
     "vue": "catalog:"
