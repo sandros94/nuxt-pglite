@@ -22,15 +22,16 @@ let env: Promise<Partial<Cloudflare.Env> | undefined> | undefined
 
 /** A client per request: Workers refuse a socket opened by another request. Hyperdrive pools the connections, and Workers close the socket when the request ends. */
 async function connectRequest() {
-  // `cloudflare:workers` is a builtin on Workers and unresolvable on Node, where a `node-server` build reads `DATABASE_URL` instead.
   env ??= import('cloudflare:workers').then(
     (m) => m.env,
     () => undefined,
   )
+
   const url = (await env)?.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL
   if (!url) {
     throw new Error('No database: neither a HYPERDRIVE binding nor DATABASE_URL is set.')
   }
+
   const client = new Client({ connectionString: url })
   await client.connect()
   return connect(client)
