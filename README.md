@@ -144,6 +144,15 @@ pnpm test
 
 </details>
 
+<p align="center">
+  Sponsored by&emsp;<a href="https://neon.com" rel="sponsored">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/public/neon-logo-dark-color.svg">
+      <img src="docs/public/neon-logo-light-color.svg" alt="Neon" height="24" align="top">
+    </picture>
+  </a>
+</p>
+
 ## License
 
 <!-- automd:contributors license=MIT -->
