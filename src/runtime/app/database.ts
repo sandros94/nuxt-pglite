@@ -63,8 +63,10 @@ export async function createBrowserDatabase(): Promise<{
   const execute = databaseHandler(
     provider,
     async () => {
-      const { PGlite } = await import('@electric-sql/pglite')
-      const { default: workerConfig } = await import('#pglite/worker-config')
+      const [{ PGlite }, { default: workerConfig }] = await Promise.all([
+        import('@electric-sql/pglite'),
+        import('#pglite/worker-config'),
+      ])
       const extensions = worker
         ? workerConfig.extensions
         : { ...workerConfig.extensions, ...config.mainThreadExtensions }
