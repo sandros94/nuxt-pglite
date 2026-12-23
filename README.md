@@ -144,7 +144,7 @@ pnpm test
 
 </details>
 
-<p align="center">
+<p align="center" style="margin-top: 4rem;">
   Sponsored by&emsp;<a href="https://neon.com" rel="sponsored">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/public/neon-logo-dark-color.svg">
