@@ -79,6 +79,15 @@ export async function setupServer(
     dataDir: '',
   })
 
+  // Nuxt needs the private key at build time to accept the URL at runtime.
+  const env = typeof socketOptions === 'object' ? socketOptions.env : undefined
+  if (
+    env === 'NUXT_DATABASE_URL' ||
+    (typeof env === 'object' && Object.hasOwn(env, 'NUXT_DATABASE_URL'))
+  ) {
+    nuxt.options.runtimeConfig.databaseUrl ??= ''
+  }
+
   if (
     devtools &&
     maxTransferBytes !== undefined &&
@@ -269,7 +278,10 @@ async function startSocket(
     }
     await server.listen()
     // Inside the try: an `env` function may throw once the socket listens.
-    variables = resolveSocketEnv({ env, provider }, server.url)
+    variables = resolveNuxtSocketEnv({ env, provider }, server.url, {
+      databaseUrl: nuxt.options.runtimeConfig.databaseUrl,
+      logger,
+    })
   } catch (error) {
     task.stop('PGlite socket could not start', 'failure')
     // The socket first: closing it waits for the message running on `db`.
@@ -392,6 +404,29 @@ async function startSocket(
       return exclusive(reset)
     },
   }
+}
+
+export function resolveNuxtSocketEnv(
+  { env, provider }: ModuleSocketOptions,
+  url: string,
+  { databaseUrl, logger }: { databaseUrl?: unknown; logger: { warn(message: string): void } },
+): Record<string, string> {
+  const variables = resolveSocketEnv({ env, provider }, url)
+  if (!('DATABASE_URL' in variables || 'NUXT_DATABASE_URL' in variables)) return variables
+
+  // Never point one client at PGlite while another already targets a configured database.
+  const configured = ['DATABASE_URL', 'NUXT_DATABASE_URL'].filter((name) => process.env[name])
+  if (databaseUrl) configured.push('runtimeConfig.databaseUrl')
+  if (configured.length) {
+    logger.warn(
+      `The PGlite socket left DATABASE_URL and NUXT_DATABASE_URL unchanged. Clear ${configured.join(' and ')} to use the local database.`,
+    )
+    const { DATABASE_URL: _pg, NUXT_DATABASE_URL: _nuxt, ...other } = variables
+    return other
+  }
+
+  if (env === undefined && !provider && databaseUrl === '') variables.NUXT_DATABASE_URL = url
+  return variables
 }
 
 /** Sets each unset or empty variable and restores only those still holding the socket's value. */

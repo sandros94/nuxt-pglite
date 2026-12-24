@@ -56,8 +56,9 @@ export interface ModuleSocketOptions {
    * - A map gives each variable a string, or a function of the URL.
    * - `false` sets nothing.
    *
-   * A variable is set only when it is unset or empty, so a database URL you already configured wins. Once the dev server is up, a warning names each variable that does not hold the socket's value.
-   * @default 'DATABASE_URL'
+   * Without a provider or `env`, the socket sets `DATABASE_URL`. It also sets `NUXT_DATABASE_URL` if you declared `runtimeConfig.databaseUrl: ''`. Naming `NUXT_DATABASE_URL` explicitly registers that private key for development and production.
+   *
+   * If either URL variable or `runtimeConfig.databaseUrl` is nonempty, the socket warns and leaves both URL variables alone. Other variables are filled independently when unset or empty.
    *
    * @example
    * ```ts
