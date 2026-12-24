@@ -19,12 +19,12 @@
     "vue": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261208.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@electric-sql/pglite": "catalog:",
     "@nuxt/test-utils": "4.5.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/pg": "catalog:",
     "vitest": "5.1.2",
-    "wrangler": "4.172.1"
+    "wrangler": "4.177.0"
   }
 }

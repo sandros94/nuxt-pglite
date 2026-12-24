@@ -12,7 +12,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "@iconify-json/lucide": "^1.2.165",
     "@iconify-json/simple-icons": "^1.2.106",
     "@iconify-json/vscode-icons": "^1.2.105",
@@ -27,7 +27,7 @@
     "@vueuse/core": "^15.1.0",
     "drizzle-orm": "catalog:",
     "nuxt": "catalog:",
-    "nuxt-llms": "0.3.2",
+    "nuxt-llms": "0.3.3",
     "nuxt-og-image": "^7.3.1",
     "nuxt-pglite": "workspace:*",
     "pg": "catalog:",
@@ -37,7 +37,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@electric-sql/pglite-tools": "0.5.3",
+    "@electric-sql/pglite-tools": "0.5.4",
     "@nuxt/devtools": "catalog:",
     "@types/pg": "catalog:",
     "drizzle-kit": "catalog:",
