@@ -279,7 +279,7 @@ async function startSocket(
   }
 
   nuxt.options.runtimeConfig.pglite.url = server.url
-  const exported = exportEnv(variables, nuxt, logger)
+  const { exported, restoreEnv } = exportEnv(variables, nuxt, logger)
   const names = Object.keys(exported)
   const listening = `PGlite socket ${failure ? 'refusing clients' : 'listening'} at ${server.url}${names.length ? ` (${names.join(', ')})` : ''}`
   if (failure) {
@@ -326,8 +326,35 @@ async function startSocket(
   nuxt.hook('close', async () => {
     closed = true
     await pending
+  })
+
+  async function closeSocket() {
+    restoreEnv()
     await server.close()
     await closeDatabase()
+  }
+
+  // Register immediately in case startup fails. At ready, move cleanup behind Nitro
+  // so requests and pools can finish using the socket and its URL.
+  const removeStartupClose = nuxt.hook('close', closeSocket)
+
+  nuxt.hooks.hookOnce('ready', () => {
+    removeStartupClose()
+
+    // A rejected close hook skips the remaining hooks. afterEach still runs but
+    // doesn't await cleanup, so keep the awaited hook for normal shutdown.
+    const removeFallback = nuxt.hooks.afterEach(({ name }) => {
+      if (name !== 'close') return
+      removeFallback()
+      void closeSocket().catch((error: unknown) =>
+        logger.error('Failed to close the PGlite socket.', error),
+      )
+    })
+
+    nuxt.hook('close', () => {
+      removeFallback()
+      return closeSocket()
+    })
   })
 
   return {
@@ -367,12 +394,12 @@ async function startSocket(
   }
 }
 
-/** Sets each unset or empty variable, warns about any that later stop holding the socket's value, and restores them on close. */
+/** Sets each unset or empty variable and restores only those still holding the socket's value. */
 function exportEnv(
   variables: Record<string, string>,
   nuxt: Nuxt,
   logger: ReturnType<typeof useLogger>,
-): Record<string, string> {
+): { exported: Record<string, string>; restoreEnv: () => void } {
   const exported: Record<string, string> = {}
   const previous: Record<string, string | undefined> = {}
   for (const [name, value] of Object.entries(variables)) {
@@ -400,15 +427,15 @@ function exportEnv(
   nuxt.hook('ready', check)
   nuxt.hook('listen', check)
 
-  nuxt.hook('close', () => {
+  function restoreEnv() {
     for (const [name, value] of Object.entries(exported)) {
       if (process.env[name] === value) {
         restore(name, previous[name])
       }
     }
-  })
+  }
 
-  return exported
+  return { exported, restoreEnv }
 }
 
 function restore(name: string, value: string | undefined): void {
