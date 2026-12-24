@@ -73,8 +73,10 @@ export interface ModuleSocketOptions {
    */
   env?: string | false | PGliteSocketEnv
   /**
-   * Sets the variables a hosting provider sets for its database, instead of `DATABASE_URL`. The variables in `env` override them.
+   * Sets the provider's database variables instead of `DATABASE_URL`. The variables in `env` override them.
    *
+   * - `cloudflare`: Wrangler's local connection string for the `HYPERDRIVE` binding. Requires TCP.
+   * - `{ cloudflare: { hyperdrive: 'LibraryDb' } }`: the same for a custom binding name, preserving case.
    * - `netlify`: `NETLIFY_DB_URL` and `NETLIFY_DB_DRIVER=server`.
    *
    * @example

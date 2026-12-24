@@ -34,6 +34,49 @@ describe('resolveSocketEnv', () => {
     })
   })
 
+  it('sets only the local Hyperdrive binding with a placeholder password', () => {
+    expect(resolveSocketEnv({ provider: 'cloudflare' }, url)).toEqual({
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE:
+        'postgres://postgres:local@127.0.0.1:5433/postgres',
+    })
+  })
+
+  it('preserves the binding name and only changes the password in the Hyperdrive URL', () => {
+    const provider = { cloudflare: { hyperdrive: 'LibraryDb' } }
+    const socket = 'postgres://read%40only@[::1]:49152/my%20books'
+    expect(resolveSocketEnv({ provider, env: 'DATABASE_URL' }, socket)).toEqual({
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_LibraryDb:
+        'postgres://read%40only:local@[::1]:49152/my%20books',
+      DATABASE_URL: socket,
+    })
+  })
+
+  it('skips Hyperdrive URL checks when env overrides or disables the binding', () => {
+    const provider = { cloudflare: { hyperdrive: 'DB' } }
+    const env = { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB: 'custom' }
+    const socket = 'postgres://postgres@localhost:5432/postgres?host=%2Ftmp%2Fpg'
+    expect(resolveSocketEnv({ provider, env }, socket)).toEqual(env)
+    expect(resolveSocketEnv({ provider, env: false }, socket)).toEqual({})
+  })
+
+  it.each(['', '.', '..'])('rejects a database name that leaves the URL path empty: %j', (name) => {
+    const socket = `postgres://postgres@localhost:5432/${name}`
+    expect(() => resolveSocketEnv({ provider: 'cloudflare' }, socket)).toThrow(/database name/)
+  })
+
+  it.each(['', ' ', 'DB=other', 'DB\0other'])(
+    'rejects unusable binding names: %j',
+    (hyperdrive) => {
+      const provider = { cloudflare: { hyperdrive } }
+      expect(() => resolveSocketEnv({ provider }, url)).toThrow(/binding name/)
+    },
+  )
+
+  it('does not redirect a Unix socket to localhost over TCP', () => {
+    const socket = 'postgres://postgres@localhost:5432/postgres?host=%2Ftmp%2Fpg'
+    expect(() => resolveSocketEnv({ provider: 'cloudflare' }, socket)).toThrow(/socket\.path/)
+  })
+
   it('merges env over the provider preset', () => {
     expect(
       resolveSocketEnv(

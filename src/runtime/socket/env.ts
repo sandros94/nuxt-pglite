@@ -1,4 +1,4 @@
-import { SOCKET_PROVIDERS } from './providers'
+import { socketProviderEnv } from './providers'
 import type { PGliteSocketProvider } from './providers'
 
 /**
@@ -36,7 +36,7 @@ export function resolveSocketEnv(
 
   const own: PGliteSocketEnv =
     typeof env === 'string' ? { [env]: url } : (env ?? (provider ? {} : { DATABASE_URL: url }))
-  const merged: PGliteSocketEnv = { ...(provider ? SOCKET_PROVIDERS[provider] : {}), ...own }
+  const merged: PGliteSocketEnv = provider ? { ...socketProviderEnv(provider), ...own } : own
 
   return Object.fromEntries(
     Object.entries(merged).map(([name, value]) => [

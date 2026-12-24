@@ -221,6 +221,30 @@ describe('createTestDatabase', () => {
     expect(process.env.NETLIFY_DB_DRIVER).toBeUndefined()
   })
 
+  it('points a Hyperdrive binding at each database without exporting a fork’s URL', async () => {
+    const name = 'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_LibraryDb'
+    vi.stubEnv(name, undefined)
+    const db = await createTestDatabase({
+      socket: { provider: { cloudflare: { hyperdrive: 'LibraryDb' } } },
+    })
+    try {
+      const fork = await db.fork()
+      expect(process.env[name]).toBe(db.env[name])
+      expect(fork.env[name]).not.toBe(db.env[name])
+      for (const instance of [db, fork]) {
+        const value = instance.env[name]
+        expect.assert(value)
+        const connection = new URL(value)
+        expect(connection.password).toBe('local')
+        connection.password = ''
+        expect(connection.href).toBe(instance.url)
+      }
+    } finally {
+      await db.close()
+    }
+    expect(process.env[name]).toBeUndefined()
+  })
+
   it('treats a variable set to an empty value as unset, and puts it back', async () => {
     vi.stubEnv('DATABASE_URL', '')
     const db = await createTestDatabase({ socket: true })
