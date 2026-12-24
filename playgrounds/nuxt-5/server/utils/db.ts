@@ -1,4 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres'
+import { useNitroHooks } from 'nitro/app'
 import type { RequestEvent } from 'nuxt/server'
 import { Client, Pool } from 'pg'
 
@@ -17,34 +18,43 @@ declare module 'nuxt/schema' {
   }
 }
 
-let pool: DB | undefined
+let nodeDB: DB | undefined
 let env: Promise<Partial<Cloudflare.Env> | undefined> | undefined
 
-/** A client per request: Workers refuse a socket opened by another request. Hyperdrive pools the connections, and Workers close the socket when the request ends. */
 async function connectRequest() {
-  env ??= import('cloudflare:workers').then(
-    (m) => m.env,
-    () => undefined,
-  )
+  if (!import.meta.dev) {
+    env ??= import('cloudflare:workers').then(
+      (m) => m.env,
+      () => undefined,
+    )
+  }
 
-  const url = (await env)?.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL
+  const worker = await env
+  const url = worker?.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL
   if (!url) {
     throw new Error('No database: neither a HYPERDRIVE binding nor DATABASE_URL is set.')
   }
 
-  const client = new Client({ connectionString: url })
-  await client.connect()
-  return connect(client)
+  // Workers can't reuse a socket across requests. Hyperdrive pools connections to Postgres.
+  if (worker) {
+    const client = new Client({ connectionString: url })
+    await client.connect()
+    return connect(client)
+  }
+
+  if (nodeDB) return nodeDB
+
+  const pool = new Pool({ connectionString: url })
+  pool.on('error', (error) => {
+    console.warn('An idle Postgres connection closed:', error.message)
+  })
+  useNitroHooks().hook('close', () => pool.end())
+
+  nodeDB = connect(pool)
+  return nodeDB
 }
 
-export async function useDB(event: Pick<RequestEvent, 'context'>): Promise<DB> {
-  if (import.meta.dev) {
-    const url = process.env.DATABASE_URL
-    if (!url) {
-      throw new Error('No database: DATABASE_URL is not set.')
-    }
-    return (pool ??= connect(new Pool({ connectionString: url })))
-  }
+export function useDB(event: Pick<RequestEvent, 'context'>): Promise<DB> {
   return (event.context.db ??= connectRequest())
 }
 

@@ -1,4 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres'
+import { useNitroHooks } from 'nitro/app'
 import { Pool } from 'pg'
 
 import { relations } from '../database/relations'
@@ -9,7 +10,14 @@ function createDB() {
   if (!url) {
     throw new Error('No database: DATABASE_URL is not set.')
   }
-  return drizzle({ client: new Pool({ connectionString: url }), relations })
+
+  const pool = new Pool({ connectionString: url })
+  pool.on('error', (error) => {
+    console.warn('An idle Postgres connection closed:', error.message)
+  })
+  useNitroHooks().hook('close', () => pool.end())
+
+  return drizzle({ client: pool, relations })
 }
 
 export type DB = ReturnType<typeof createDB>
