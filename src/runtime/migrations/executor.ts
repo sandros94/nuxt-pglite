@@ -32,9 +32,19 @@ type Queryable = Pick<PoolLike, 'query'>
  * import { applyMigrations, fromPool } from 'nuxt-pglite/migrations'
  * import { Pool } from 'pg'
  *
- * const pool = new Pool({ connectionString: process.env.DATABASE_URL })
- * await applyMigrations(fromPool(pool), 'server/database/migrations')
- * await pool.end()
+ * const connectionString = process.env.DATABASE_URL
+ * if (!connectionString) throw new Error('Set DATABASE_URL for the migration job.')
+ *
+ * const pool = new Pool({ connectionString })
+ * pool.on('error', (error) => {
+ *   console.warn('An idle Postgres connection closed:', error.message)
+ * })
+ *
+ * try {
+ *   await applyMigrations(fromPool(pool), 'server/database/migrations')
+ * } finally {
+ *   await pool.end()
+ * }
  * ```
  */
 export function fromPool(pool: PoolLike): MigrationExecutor {
