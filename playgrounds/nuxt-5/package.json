@@ -14,7 +14,7 @@
   "dependencies": {
     "drizzle-orm": "catalog:",
     "nitro": "catalog:",
-    "nuxt": "5.0.0-alpha.0",
+    "nuxt": "5.0.0-alpha.1",
     "nuxt-pglite": "workspace:*",
     "pg": "catalog:",
     "vue": "catalog:"
